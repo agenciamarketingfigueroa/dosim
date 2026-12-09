@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC_DIRS = {"css", "js", "assets/img", "assets/home", "assets/icons", "assets/fonts", "assets/collections"}
-PUBLIC_FILES = {"data/precos.json", "data/colecoes.json", "robots.txt", "manifest.webmanifest", "sitemap.xml"}
+PUBLIC_FILES = {"pedidos-sw.js", "data/precos.json", "data/colecoes.json", "robots.txt", "manifest.webmanifest", "sitemap.xml"}
 
 
 def public_file(url):

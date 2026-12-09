@@ -27,12 +27,13 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="stylesheet" href="/css/pedidos.css" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=2" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=2" defer></script>
+    <script src="/js/internal-auth.js?v=3" defer></script>
     <script src="/js/painel-dados.js" defer></script>
-    <script src="/js/pedidos.js?v=20261209" defer></script>
+    <script src="/js/lembretes.js?v=1" defer></script>
+    <script src="/js/pedidos.js?v=20261209-2" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -70,6 +71,11 @@
             </div>
           </div>
 
+          <div class="orders-reminders" data-reminders>
+            <button type="button" class="btn btn-secondary btn-sm" data-reminders-toggle hidden>Ativar lembretes neste aparelho</button>
+            <span role="status" data-reminders-status></span>
+          </div>
+
           <div class="orders-stats" aria-label="Resumo dos pedidos">
             <article>
               <span>Em aberto</span>
@@ -104,6 +110,19 @@
                   <label class="orders-field">
                     <span>Data de entrega</span>
                     <input type="date" required data-orders-delivery-date />
+                  </label>
+                  <label class="orders-field">
+                    <span>Embalagem</span>
+                    <select data-orders-packaging required>
+                      <option value="">Selecione a embalagem</option>
+                      <option>Individual</option>
+                      <option>3x Sim</option>
+                      <option>Outro formato</option>
+                    </select>
+                  </label>
+                  <label class="orders-field" data-packaging-details hidden>
+                    <span>Como embalar?</span>
+                    <input type="text" maxlength="100" data-orders-packaging-details />
                   </label>
                 </div>
 

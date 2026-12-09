@@ -251,6 +251,7 @@
   font-weight: 800;
 }
 
+.orders-field select,
 .orders-field input,
 .orders-filter select {
   width: 100%;
@@ -263,6 +264,7 @@
   font: inherit;
 }
 
+.orders-field select:focus,
 .orders-field input:focus,
 .orders-filter select:focus {
   outline: 2px solid rgba(111, 78, 55, 0.25);
@@ -586,4 +588,20 @@
   .order-card-actions {
     flex-wrap: wrap;
   }
+}
+
+
+.orders-field[hidden], .orders-reminders button[hidden] {
+  display: none;
+}
+.orders-reminders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1rem;
+  font-size: .9rem;
+}
+.order-packaging {
+  margin: .3rem 0;
 }

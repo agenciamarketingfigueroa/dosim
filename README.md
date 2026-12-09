@@ -153,9 +153,15 @@ O cálculo é uma estimativa exibida ao cliente e é incluído na mensagem de pe
 
 ## Controle de pedidos
 
-A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entrega, sabores e quantidades. Os pedidos recebem numeração sequencial automática e podem ser editados, concluídos, reabertos ou excluídos.
+A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entrega, sabores, quantidades e embalagem. As opções são Individual, 3x Sim e Outro formato, com descrição livre. Pedidos antigos exibem “A definir” até a próxima edição. Os pedidos recebem numeração sequencial automática e podem ser editados, concluídos, reabertos ou excluídos.
 
 A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter conectado neste aparelho** permite reabrir o navegador sem digitar a senha. **Sair** encerra a sessão deste aparelho.
+
+### Lembretes no iPhone
+
+No iOS 16.4 ou superior, abra a DoSim pelo ícone da Tela de Início, entre em Pedidos e toque em **Ativar lembretes neste aparelho**. A autorização é individual por instalação. Às 9h de Brasília, os aparelhos inscritos recebem um aviso se houver pedidos em aberto para amanhã. O toque abre a agenda. A entrega depende da conexão e dos ajustes de notificações do iPhone.
+
+O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions/lembretes-pedidos/index.ts`. Em uma nova instalação, publique a função com a configuração de `supabase/config.toml`, confira a URL do projeto em `disparar_lembretes` e execute o SQL após `painel.sql`. O envio usa chamadas descartáveis do cron, e a chave privada de assinatura fica no banco. O cron tenta novamente a cada cinco minutos durante a hora das 9. Registra o aceite do serviço de push e remove inscrições expiradas.
 
 ## Caixa e controle de vendas
 

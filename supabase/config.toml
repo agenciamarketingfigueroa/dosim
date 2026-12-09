@@ -1,0 +1,3 @@
+[functions.lembretes-pedidos]
+# O cron autentica cada chamada com um identificador descartável validado no banco.
+verify_jwt = false

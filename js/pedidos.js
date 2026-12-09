@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "dosim_orders_v1";
+  const PACKAGING = ["Individual", "3x Sim", "Outro formato"];
   const FLAVORS = [
     "Tradicional",
     "Chocolate",
@@ -22,6 +23,9 @@
     const orderForm = document.querySelector("[data-orders-form]");
     const customerInput = document.querySelector("[data-orders-customer]");
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
+    const packaging = document.querySelector("[data-orders-packaging]");
+    const details = document.querySelector("[data-orders-packaging-details]");
+    const detailsField = document.querySelector("[data-packaging-details]");
     const flavorsContainer = document.querySelector("[data-orders-flavors]");
     const formError = document.querySelector("[data-orders-form-error]");
     const formTitle = document.querySelector("[data-orders-form-title]");
@@ -134,10 +138,21 @@
         return { flavor, quantity: Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1 };
       }).filter(Boolean);
 
+    const updatePackaging = () => {
+      const other = packaging.value === "Outro formato";
+      detailsField.hidden = !other;
+      details.disabled = !other;
+      details.required = other;
+      details.setCustomValidity("");
+    };
+    packaging.addEventListener("change", updatePackaging);
+    details.addEventListener("input", () => details.setCustomValidity(""));
+
     const resetForm = () => {
       editingId = null;
       editingOrder = null;
       orderForm.reset();
+      updatePackaging();
       Array.from(flavorsContainer.querySelectorAll("[data-flavor-row]")).forEach((_, index) => updateFlavorRow(index));
       if (formError instanceof HTMLElement) formError.textContent = "";
       if (formTitle instanceof HTMLElement) formTitle.textContent = "Adicionar pedido";
@@ -189,6 +204,7 @@
                 <time class="order-card-date" datetime="${escapeHtml(order.deliveryDate)}">${escapeHtml(formatDate(order.deliveryDate))}</time>
               </div>
               <h3>${escapeHtml(order.customer)}</h3>
+              <p class="order-packaging">Embalagem: ${escapeHtml(order.packaging || "A definir")}${order.packaging === "Outro formato" && order.packagingDetails ? " · " + escapeHtml(order.packagingDetails) : ""}</p>
               <div class="order-card-flavors">
                 ${order.items.map((item) => `<span>${item.quantity}× ${escapeHtml(item.flavor)}</span>`).join("")}
               </div>
@@ -216,6 +232,9 @@
       editingId = id;
       editingOrder = order;
       customerInput.value = order.customer;
+      packaging.value = order.packaging || "";
+      details.value = order.packagingDetails || "";
+      updatePackaging();
       deliveryDateInput.value = order.deliveryDate;
       FLAVORS.forEach((flavor, index) => {
         const checkbox = flavorsContainer.querySelector(`[data-flavor-check="${index}"]`);
@@ -240,6 +259,15 @@
       const customer = customerInput.value.trim();
       const deliveryDate = deliveryDateInput.value;
       const items = collectItems();
+      if (!PACKAGING.includes(packaging.value)) {
+        packaging.reportValidity();
+        return;
+      }
+      if (details.required && !details.value.trim()) {
+        details.setCustomValidity("Descreva como o pedido será embalado.");
+        details.reportValidity();
+        return;
+      }
       if (!customer || !deliveryDate || !items.length) {
         if (formError instanceof HTMLElement) {
           formError.textContent = "Preencha cliente, data e selecione pelo menos um sabor.";
@@ -250,8 +278,10 @@
       const now = new Date().toISOString();
       const order = {
         ...(editingOrder || { id: crypto.randomUUID(), number: state.lastNumber + 1, completed: false, createdAt: now }),
-        customer, deliveryDate, items, updatedAt: now,
+        customer, deliveryDate, items, packaging: packaging.value, updatedAt: now,
       };
+      if (details.required) order.packagingDetails = details.value.trim();
+      else delete order.packagingDetails;
       const next = await store.save(editingOrder, order);
       if (!next) return;
       state = next;
@@ -376,6 +406,7 @@
 
     renderAll();
     dashboard.hidden = false;
+    globalThis.DoSimLembretes?.iniciar();
     customerInput.focus();
   });
 
@@ -393,6 +424,8 @@
       ) {
         throw new Error("Pedido inválido");
       }
+      if (order.packaging !== undefined && !PACKAGING.includes(order.packaging)) throw new Error("Embalagem inválida");
+      if (order.packagingDetails !== undefined && (typeof order.packagingDetails !== "string" || order.packagingDetails.length > 100)) throw new Error("Descrição de embalagem inválida");
       const items = order.items.map((item) => {
         if (!item || typeof item.flavor !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1) {
           throw new Error("Item inválido");
@@ -406,6 +439,8 @@
         id: order.id,
         number: order.number,
         customer: order.customer.slice(0, 80),
+        ...(order.packaging !== undefined ? { packaging: order.packaging } : {}),
+        ...(order.packagingDetails !== undefined ? { packagingDetails: order.packagingDetails } : {}),
         deliveryDate: order.deliveryDate,
         items,
         completed: order.completed === true,
