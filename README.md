@@ -189,3 +189,9 @@ O esquema está em `supabase/painel.sql`. Para reinstalar em outro projeto, exec
 - [ ] Verificar metadados SEO (title/description/OG)
 - [ ] Publicar no GitHub Pages
 - [ ] Testar a URL pública final
+
+### Clientes e moldes
+
+Acesse **Clientes** na área interna para cadastrar nome, telefone opcional e os moldes disponíveis, um por linha. No pedido, selecione o cliente cadastrado ou informe um novo. Marque **Pedido personalizado** para escolher uma forminha existente ou escrever outra. A opção **Já temos este molde** guarda a nova forminha na ficha.
+
+Cada pedido concluído conta uma vez para o cliente vinculado. Ao atingir dez pela primeira vez, os aparelhos da equipe inscritos recebem um aviso que abre a ficha. Pedidos antigos podem ser vinculados ao editar. Para instalar o cadastro, aplique `supabase/clientes.sql` após `supabase/lembretes.sql` e publique a versão correspondente da função de lembretes.

@@ -21,6 +21,26 @@ create table if not exists dosim_private.push_aparelhos (
 alter table dosim_private.push_config enable row level security;
 alter table dosim_private.push_aparelhos enable row level security;
 
+alter table dosim_private.push_aparelhos add column if not exists chaves_web jsonb;
+create table if not exists dosim_private.avisos_clientes (
+  cliente_id uuid not null, aparelho_id uuid not null references dosim_private.push_aparelhos on delete cascade,
+  lote uuid, reservado_ate timestamptz, entregue_em timestamptz,
+  primary key(cliente_id,aparelho_id)
+);
+alter table dosim_private.avisos_clientes enable row level security;
+
+create or replace function public.dosim_chaves_aparelho(destino text, chaves jsonb)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select 1 from dosim_private.equipe where usuario=auth.uid()) then raise insufficient_privilege; end if;
+  if coalesce(chaves->>'p256dh','') !~ '^[A-Za-z0-9_-]{87}$' or coalesce(chaves->>'auth','') !~ '^[A-Za-z0-9_-]{22}$' then raise exception 'Inscrição inválida'; end if;
+  update dosim_private.push_aparelhos a set chaves_web=$2 where a.destino=$1 and a.chaves_web is distinct from $2;
+  return true;
+end;
+$$;
+revoke all on function public.dosim_chaves_aparelho(text,jsonb) from public,anon;
+grant execute on function public.dosim_chaves_aparelho(text,jsonb) to authenticated;
+
 create or replace function public.dosim_aparelho(modo text, destino text default '')
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
@@ -61,7 +81,9 @@ declare
   senha uuid := gen_random_uuid();
 begin
   select * into config from dosim_private.push_config for update;
-  if config.validade > now() or (config.chaves is not null and
+  if config.validade > now() or (config.chaves is not null and not exists(
+      select 1 from dosim_private.avisos_clientes v join dosim_private.push_aparelhos a on a.id=v.aparelho_id
+      where v.entregue_em is null and coalesce(v.reservado_ate,'-infinity')<=now() and a.chaves_web is not null) and
       (not dosim_private.ha_lembrete(now()) or not exists (
         select 1 from dosim_private.push_aparelhos where enviado is distinct from
         (now() at time zone 'America/Sao_Paulo')::date and coalesce(reservado_ate,'-infinity') <= now()
@@ -93,6 +115,12 @@ begin
       returning id,destino
     ) select coalesce(jsonb_agg(to_jsonb(reservas)),'[]') into destinos from reservas;
   end if;
+  with reservados as (
+    update dosim_private.avisos_clientes v set lote=$1,reservado_ate=now()+interval '4 minutes'
+    from dosim_private.push_aparelhos a where a.id=v.aparelho_id and a.chaves_web is not null and
+      v.entregue_em is null and coalesce(v.reservado_ate,'-infinity')<=now()
+    returning a.id,a.destino,a.chaves_web as keys,v.cliente_id as cliente
+  ) select destinos || coalesce(jsonb_agg(to_jsonb(reservados)),'[]') into destinos from reservados;
   return jsonb_build_object('chaves',config.chaves,'hoje',hoje,'destinos',destinos);
 end;
 $$;
@@ -114,6 +142,22 @@ begin
   end if;
 end;
 $$;
+
+create or replace function public.dosim_confirmar_marco(lote uuid, aparelho uuid, cliente uuid, resposta integer)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+  if resposta in (404,410) then
+    delete from dosim_private.push_aparelhos a where a.id=$2 and exists (
+      select 1 from dosim_private.avisos_clientes v where v.cliente_id=$3 and v.aparelho_id=a.id and v.lote=$1);
+  else
+    update dosim_private.avisos_clientes v set lote=null,reservado_ate=null,
+      entregue_em=case when resposta between 200 and 299 then now() else null end
+      where v.lote=$1 and v.cliente_id=$3 and v.aparelho_id=$2;
+  end if;
+end;
+$$;
+revoke all on function public.dosim_confirmar_marco(uuid,uuid,uuid,integer) from public,anon,authenticated;
+grant execute on function public.dosim_confirmar_marco(uuid,uuid,uuid,integer) to service_role;
 
 revoke all on function public.dosim_reservar_lembretes(uuid), public.dosim_chave_inicial(jsonb),
   public.dosim_confirmar_lembrete(uuid,uuid,date,integer) from public, anon, authenticated;

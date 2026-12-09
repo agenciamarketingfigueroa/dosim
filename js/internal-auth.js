@@ -95,6 +95,14 @@
     async painel(body) {
       return request(rpcPath, body, await accessToken());
     },
+    async clientes(body = {}) {
+      return request("/rest/v1/rpc/dosim_clientes", body, await accessToken());
+    },
+    async chavesAparelho(subscription) {
+      return request("/rest/v1/rpc/dosim_chaves_aparelho", {
+        destino: subscription.endpoint, chaves: subscription.toJSON().keys,
+      }, await accessToken());
+    },
     async pagamento(body) {
       return request("/rest/v1/rpc/dosim_pagamento", body, await accessToken());
     },

@@ -27,14 +27,14 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="stylesheet" href="/css/pedidos.css?v=3" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=4" defer></script>
+    <script src="/js/internal-auth.js?v=5" defer></script>
     <script src="/js/valores.js" defer></script>
     <script src="/js/painel-dados.js?v=4" defer></script>
-    <script src="/js/lembretes.js?v=1" defer></script>
-    <script src="/js/pedidos.js?v=20261209-4" defer></script>
+    <script src="/js/lembretes.js?v=2" defer></script>
+    <script src="/js/pedidos.js?v=20261209-5" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -63,6 +63,7 @@
             </div>
             <div class="orders-toolbar">
               <a class="btn btn-secondary btn-sm" href="/area-interna">Área interna</a>
+              <a class="btn btn-secondary btn-sm" href="/clientes/">Clientes</a>
               <a class="btn btn-secondary btn-sm" href="/caixa/">Fluxo de caixa</a>
               <button class="btn btn-secondary btn-sm" type="button" data-orders-export>Exportar backup</button>
               <label class="btn btn-secondary btn-sm orders-import-label">
@@ -106,6 +107,10 @@
               <form data-orders-form>
                 <div class="orders-basic-fields">
                   <label class="orders-field">
+                    <span>Cadastro do cliente</span>
+                    <select data-client-select><option value="">Cadastrar novo cliente</option></select>
+                  </label>
+                  <label class="orders-field">
                     <span>Nome do cliente</span>
                     <input type="text" autocomplete="name" maxlength="80" required data-orders-customer />
                   </label>
@@ -132,6 +137,19 @@
                   </label>
                 </div>
 
+                <fieldset class="orders-flavors-fieldset">
+                  <legend>Personalização</legend>
+                  <label><input type="checkbox" data-personalizado /> Pedido personalizado</label>
+                  <div data-mold-fields hidden>
+                    <label class="orders-field"><span>Forminha para cortar o biscoito</span>
+                      <select data-mold-select><option value="">Informar outra forminha</option></select>
+                    </label>
+                    <label class="orders-field" data-new-mold><span>Nome da forminha</span>
+                      <input maxlength="100" type="text" data-mold-name />
+                    </label>
+                    <label data-own-field><input type="checkbox" data-own-mold /> Já temos este molde. Guardar no cadastro do cliente.</label>
+                  </div>
+                </fieldset>
                 <fieldset class="orders-flavors-fieldset">
                   <legend>Sabores e quantidades</legend>
                   <p>Marque os sabores e ajuste a quantidade.</p>

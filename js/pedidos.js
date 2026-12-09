@@ -23,6 +23,41 @@
     const dashboard = document.querySelector("[data-orders-dashboard]");
     const orderForm = document.querySelector("[data-orders-form]");
     const customerInput = document.querySelector("[data-orders-customer]");
+    const clientSelect = document.querySelector("[data-client-select]");
+    const custom = document.querySelector("[data-personalizado]");
+    const moldSelect = document.querySelector("[data-mold-select]");
+    const moldName = document.querySelector("[data-mold-name]");
+    const ownMold = document.querySelector("[data-own-mold]");
+    let clients = [];
+    function renderClients() {
+      const selected = clientSelect.value;
+      clientSelect.replaceChildren(new Option("Cadastrar novo cliente", ""));
+      clients.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      for (const c of clients) clientSelect.add(new Option(c.nome + (c.telefone ? " · " + c.telefone : ""), c.id));
+      clientSelect.value = selected;
+    }
+    function updateMold() {
+      const manual = custom.checked && !moldSelect.value;
+      document.querySelector("[data-mold-fields]").hidden = !custom.checked;
+      document.querySelector("[data-new-mold]").hidden = !manual;
+      document.querySelector("[data-own-field]").hidden = !manual;
+      moldName.required = manual;
+      moldName.disabled = !manual;
+    }
+    function selectClient(mold = "", owned = false) {
+      const cliente = clients.find(c => c.id === clientSelect.value);
+      customerInput.readOnly = Boolean(cliente);
+      if (cliente) customerInput.value = cliente.nome;
+      moldSelect.replaceChildren(new Option("Informar outra forminha", ""));
+      for (const nome of cliente?.moldes || []) moldSelect.add(new Option(nome, nome));
+      moldSelect.value = cliente?.moldes.includes(mold) ? mold : "";
+      moldName.value = moldSelect.value ? "" : mold;
+      ownMold.checked = owned;
+      updateMold();
+    }
+    clientSelect.onchange = () => { customerInput.value = ""; selectClient(); };
+    custom.onchange = updateMold;
+    moldSelect.onchange = updateMold;
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
     const amountInput = document.querySelector("[data-orders-amount]");
     const packaging = document.querySelector("[data-orders-packaging]");
@@ -154,6 +189,7 @@
       editingId = null;
       editingOrder = null;
       orderForm.reset();
+      selectClient();
       amountInput.readOnly = false;
       updatePackaging();
       Array.from(flavorsContainer.querySelectorAll("[data-flavor-row]")).forEach((_, index) => updateFlavorRow(index));
@@ -208,6 +244,7 @@
               </div>
               <h3>${escapeHtml(order.customer)}</h3>
               <p>${order.amountCents ? `<strong>${formatMoney(order.amountCents)}</strong> · ${order.payment ? "Recebido" : "A receber"} · <a href="/caixa/?pedido=${encodeURIComponent(order.id)}">Ver no caixa</a>` : "Valor a definir"}</p>
+              <p>${order.customMold ? "Personalizado · Forminha: " + escapeHtml(order.customMold) : "Sem personalização"}</p>
               <p class="order-packaging">Embalagem: ${escapeHtml(order.packaging || "A definir")}${order.packaging === "Outro formato" && order.packagingDetails ? " · " + escapeHtml(order.packagingDetails) : ""}</p>
               <div class="order-card-flavors">
                 ${order.items.map((item) => `<span>${item.quantity}× ${escapeHtml(item.flavor)}</span>`).join("")}
@@ -236,6 +273,9 @@
       editingId = id;
       editingOrder = order;
       customerInput.value = order.customer;
+      clientSelect.value = order.clientId || "";
+      custom.checked = Boolean(order.customMold);
+      selectClient(order.customMold, order.saveMold);
       amountInput.readOnly = Boolean(order.payment);
       amountInput.value = order.amountCents ? formatInputMoney(order.amountCents) : "";
       packaging.value = order.packaging || "";
@@ -287,17 +327,38 @@
         return;
       }
 
+      const molde = moldSelect.value || moldName.value.trim();
+      if (custom.checked && !molde) {
+        formError.textContent = "Informe a forminha do pedido personalizado.";
+        moldName.focus();
+        return;
+      }
       const now = new Date().toISOString();
       const order = {
         ...(editingOrder || { id: crypto.randomUUID(), number: state.lastNumber + 1, completed: false, createdAt: now }),
         customer, deliveryDate, items, amountCents, packaging: packaging.value, updatedAt: now,
       };
+      order.clientId = clientSelect.value || crypto.randomUUID();
+      if (custom.checked) {
+        order.customMold = molde;
+        order.saveMold = Boolean(moldSelect.value || ownMold.checked);
+      } else {
+        delete order.customMold;
+        delete order.saveMold;
+      }
       if (details.required) order.packagingDetails = details.value.trim();
       else delete order.packagingDetails;
       const next = await store.save(editingOrder, order);
       if (!next) return;
       state = next;
       const saved = next.orders.find(item => item.id === order.id);
+      let client = clients.find(c => c.id === saved.clientId);
+      if (!client) {
+        client = { id: saved.clientId, nome: saved.customer, telefone: "", moldes: [] };
+        clients.push(client);
+      }
+      if (saved.saveMold && !client.moldes.includes(saved.customMold)) client.moldes.push(saved.customMold);
+      renderClients();
       showToast(`${formatOrderNumber(saved.number)} salvo.`);
       resetForm();
       renderAll();
@@ -336,6 +397,17 @@
 
     state = await store.open(next => { state = next; resetForm(); renderAll(); });
     if (!state) return;
+    try {
+      clients = await auth.clientes();
+      renderClients();
+    } catch (error) {
+      document.querySelector("[data-sync-status]").hidden = false;
+      document.querySelector("[data-sync-message]").textContent = error.message;
+      const retry = document.querySelector("[data-sync-retry]");
+      retry.hidden = false;
+      retry.onclick = () => location.reload();
+      return;
+    }
     createFlavorFields();
     resetForm();
 
@@ -431,7 +503,10 @@
     globalThis.DoSimLembretes?.iniciar();
     const requestedId = new URLSearchParams(location.search).get("pedido");
     if (requestedId && state.orders.some(order => order.id === requestedId)) startEditing(requestedId);
-    else customerInput.focus();
+    else {
+      clientSelect.value = new URLSearchParams(location.search).get("cliente") || "";
+      selectClient();
+    }
   });
 
   function normalizeState(value) {
@@ -468,6 +543,8 @@
         id: order.id,
         number: order.number,
         customer: order.customer.slice(0, 80),
+        ...(order.clientId ? { clientId: order.clientId } : {}),
+        ...(order.customMold ? { customMold: order.customMold, saveMold: order.saveMold === true } : {}),
         ...(order.payment ? { payment: { date: order.payment.date, method: order.payment.method } } : {}),
         ...(order.amountCents !== undefined ? { amountCents: order.amountCents } : {}),
         ...(order.packaging !== undefined ? { packaging: order.packaging } : {}),

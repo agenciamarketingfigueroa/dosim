@@ -1,6 +1,6 @@
-// O envio sem conteúdo mantém os detalhes do cliente dentro do painel autenticado.
+import webPush from "npm:web-push@3.6.7";
 type Chaves = { publica: string; privada: JsonWebKey };
-type Aparelho = { id: string; destino: string };
+type Aparelho = { id: string; destino: string; cliente?: string; keys?: { p256dh: string; auth: string } };
 type Lote = { chaves: Chaves | null; hoje: string; destinos: Aparelho[] };
 
 async function rpc<T>(nome: string, corpo: object): Promise<T> {
@@ -51,16 +51,26 @@ Deno.serve(async req => {
   }
   const chaves = lote.chaves || await criarChaves();
   const tokens = new Map<string,Promise<string>>();
-  await Promise.all(lote.destinos.map(async ({ id, destino }) => {
+  await Promise.all(lote.destinos.map(async ({ id, destino, cliente, keys }) => {
     const url = new URL(destino);
     if (url.protocol !== "https:" || url.port || url.username || url.password ||
         !/^([a-z0-9-]+\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)$/.test(url.hostname)) return;
     if (!tokens.has(url.origin)) tokens.set(url.origin, autorizar(url.origin, chaves));
-    const res = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(12000),
-      headers: { Authorization: (await tokens.get(url.origin))!, TTL: "3600", Urgency: "high", Topic: "dosim-" + lote.hoje },
-    });
+    const headers: Record<string,string> = {
+      Authorization: (await tokens.get(url.origin))!, TTL: cliente ? "86400" : "3600",
+      Urgency: "high", Topic: cliente ? cliente.replaceAll("-", "") : "dosim-" + lote.hoje,
+    };
+    let body: Uint8Array<ArrayBuffer> | undefined;
+    if (cliente && keys) {
+      const encrypted = webPush.encrypt(keys.p256dh, keys.auth, JSON.stringify({ cliente }), "aes128gcm");
+      body = new Uint8Array(encrypted.cipherText);
+      headers["Content-Encoding"] = "aes128gcm";
+    }
+    const res = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(12000), headers, body });
     await res.body?.cancel();
-    await rpc("dosim_confirmar_lembrete", { lote: chamado, aparelho: id, dia: lote.hoje, resposta: res.status });
+    const confirmacao = { lote: chamado, aparelho: id, resposta: res.status };
+    if (cliente) await rpc("dosim_confirmar_marco", { ...confirmacao, cliente });
+    else await rpc("dosim_confirmar_lembrete", { ...confirmacao, dia: lote.hoje });
   }));
   return new Response(null, { status: 204 });
 });

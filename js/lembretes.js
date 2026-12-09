@@ -20,8 +20,8 @@
       button.disabled = false;
       button.textContent = enabled ? "Desativar lembretes neste aparelho" : "Ativar lembretes neste aparelho";
       status.textContent = enabled
-        ? "Lembretes ativos às 9h de Brasília para pedidos do dia seguinte."
-        : "Receba um aviso às 9h de Brasília quando houver pedidos para amanhã.";
+        ? "Avisos ativos para entregas de amanhã às 9h e clientes com 10 pedidos concluídos."
+        : "Receba avisos de entregas para amanhã e de clientes que completarem 10 pedidos.";
       if (Notification.permission === "denied") {
         button.hidden = true;
         status.textContent = "Notificações bloqueadas. Autorize a DoSim nos ajustes de notificações do aparelho e reabra o painel.";
@@ -35,6 +35,7 @@
       config = await DoSimInternalAuth.lembretes({ modo: "consultar", destino: subscription?.endpoint || "" });
       if (!config.chave) throw new Error("O serviço de lembretes está iniciando.");
       enabled = Boolean(subscription && config.ativo);
+      if (enabled) await DoSimInternalAuth.chavesAparelho(subscription);
       render();
     }
 
@@ -58,6 +59,7 @@
           subscription = await registration.pushManager.getSubscription() ||
             await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
           await DoSimInternalAuth.lembretes({ modo: "ativar", destino: subscription.endpoint });
+          await DoSimInternalAuth.chavesAparelho(subscription);
           enabled = true;
         }
         render();
