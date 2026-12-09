@@ -6,14 +6,7 @@
     sale: ["Encomendas", "Pronta entrega", "Evento ou corporativo", "Frete cobrado", "Outras vendas"],
     expense: ["Ingredientes", "Embalagens", "Entrega ou frete", "Marketing", "Equipamentos", "Taxas", "Outras despesas"],
   };
-  const PAYMENT_METHODS = [
-    "Pix",
-    "Dinheiro",
-    "Cartão de crédito",
-    "Cartão de débito",
-    "Transferência",
-    "Outro",
-  ];
+  const { formatMoney, formatInputMoney, parseMoney, PAYMENT_METHODS } = DoSimValores;
   const PRESENTABLE_PRODUCTS = [
     "SimPles",
     "3x Sim",
@@ -307,6 +300,13 @@
       }
     };
 
+    const orderDetails = (order) => [
+      order.items.map(item => `${item.quantity}× ${item.flavor}`).join(", "),
+      order.packaging,
+      order.packagingDetails,
+      "Entrega " + formatDate(order.deliveryDate),
+    ].filter(Boolean).join(" · ");
+
     const getVisibleEntries = () => {
       const query = searchInput instanceof HTMLInputElement ? normalizeSearch(searchInput.value) : "";
       const filter = typeFilter instanceof HTMLSelectElement ? typeFilter.value : "all";
@@ -315,7 +315,7 @@
         .filter((entry) => {
           if (!query) return true;
           return normalizeSearch(
-            `${entry.description} ${entry.category} ${entry.paymentMethod} ${entry.product} ${entry.notes}`
+            `${entry.description} ${entry.category} ${entry.paymentMethod} ${entry.product} ${entry.notes} ${entry.order ? orderDetails(entry.order) : ""}`
           ).includes(query);
         })
         .sort((left, right) => right.date.localeCompare(left.date) || right.createdAt.localeCompare(left.createdAt));
@@ -332,7 +332,7 @@
                 <div class="cash-entry-meta">
                   <time datetime="${escapeHtml(entry.date)}">${escapeHtml(formatDate(entry.date))}</time>
                   <span>${escapeHtml(entry.category)}</span>
-                  <span>${escapeHtml(entry.paymentMethod)}</span>
+                  <span>${entry.type === "receivable" ? "A receber" : escapeHtml(entry.paymentMethod)}</span>
                   ${
                     entry.type === "sale" && entry.product
                       ? `<span>${escapeHtml(getProductKindLabel(entry.productKind))}: ${entry.quantity}× ${escapeHtml(entry.product)}${entry.packageSize ? ` · ${escapeHtml(entry.packageSize)}` : ""}</span>`
@@ -340,12 +340,14 @@
                   }
                 </div>
                 <h3>${escapeHtml(entry.description)}</h3>
+                ${entry.order ? `<p class="cash-entry-note">${escapeHtml(orderDetails(entry.order))}</p>` : ""}
                 ${entry.notes ? `<p class="cash-entry-note">${escapeHtml(entry.notes)}</p>` : ""}
               </div>
-              <strong class="cash-entry-value">${entry.type === "expense" ? "−" : "+"} ${formatMoney(entry.amountCents)}</strong>
+              <strong class="cash-entry-value">${entry.type === "expense" ? "−" : entry.type === "sale" ? "+" : ""} ${formatMoney(entry.amountCents)}</strong>
               <div class="cash-entry-actions">
+                ${entry.order ? `<a class="order-action" href="/pedidos/?pedido=${encodeURIComponent(entry.order.id)}">Abrir pedido</a>` : `
                 <button class="order-action" type="button" data-cash-edit="${escapeHtml(entry.id)}">Editar</button>
-                <button class="order-action is-danger" type="button" data-cash-delete="${escapeHtml(entry.id)}">Excluir</button>
+                <button class="order-action is-danger" type="button" data-cash-delete="${escapeHtml(entry.id)}">Excluir</button>`}
               </div>
             </article>
           `
@@ -355,22 +357,21 @@
 
     const getProductSummary = (sales) => {
       const products = new Map();
-      sales.forEach((entry) => {
-        if (!entry.product || entry.quantity < 1) return;
-        const displayName =
-          entry.productKind === "weight" && entry.packageSize
-            ? `${entry.product} · ${entry.packageSize}`
-            : entry.product;
-        const key = `${entry.productKind}:${entry.product}:${entry.packageSize}`;
-        const current = products.get(key) || {
-          name: displayName,
-          kind: entry.productKind,
-          quantity: 0,
-          revenueCents: 0,
-        };
-        current.quantity += entry.quantity;
-        current.revenueCents += entry.amountCents;
+      function add(kind, name, quantity, revenueCents) {
+        const key = JSON.stringify([kind, name]);
+        const current = products.get(key) || { kind, name, quantity: 0, revenueCents: 0 };
+        current.quantity += quantity;
+        current.revenueCents += revenueCents;
         products.set(key, current);
+      }
+      sales.forEach(entry => {
+        if (entry.order) {
+          entry.order.items.forEach(item => add("order", item.flavor, item.quantity, 0));
+        } else if (entry.product && entry.quantity > 0) {
+          const name = entry.productKind === "weight" && entry.packageSize
+            ? `${entry.product} · ${entry.packageSize}` : entry.product;
+          add(entry.productKind, name, entry.quantity, entry.amountCents);
+        }
       });
       return Array.from(products.values()).sort(
         (left, right) => right.quantity - left.quantity || right.revenueCents - left.revenueCents
@@ -422,7 +423,7 @@
               <div class="cash-bar-track" aria-hidden="true">
                 <span style="width:${Math.max(4, (product.quantity / maximum) * 100)}%; background:${CHART_COLORS[index % CHART_COLORS.length]}"></span>
               </div>
-              <small>${escapeHtml(getProductKindLabel(product.kind))} · ${formatMoney(product.revenueCents)} em vendas</small>
+              <small>${escapeHtml(getProductKindLabel(product.kind))} · ${product.kind === "order" ? "por sabor" : formatMoney(product.revenueCents) + " em vendas"}</small>
             </div>
           `
         )
@@ -786,9 +787,16 @@
 
     state = await store.open(next => { state = next; resetForm(); renderAll(); });
     if (!state) return;
+    const requestedOrder = new URLSearchParams(location.search).get("pedido");
+    const linked = requestedOrder && state.entries.find(entry => entry.order?.id === requestedOrder);
+    if (linked) {
+      selectedMonth = linked.date.slice(0, 7);
+      searchInput.value = linked.description;
+    }
     resetForm();
     renderAll();
     dashboard.hidden = false;
+    if (linked) list.scrollIntoView({ block: "center" });
   });
 
   function getLocalDateKey() {
@@ -829,24 +837,6 @@
     );
   }
 
-  function parseMoney(value) {
-    let normalized = String(value).trim().replace(/\s|R\$/gi, "");
-    if (!normalized) return Number.NaN;
-    const lastComma = normalized.lastIndexOf(",");
-    const lastDot = normalized.lastIndexOf(".");
-    if (lastComma > lastDot) normalized = normalized.replace(/\./g, "").replace(",", ".");
-    else if (lastDot > lastComma && lastComma >= 0) normalized = normalized.replace(/,/g, "");
-    else if (lastDot >= 0 && /^\d{1,3}(\.\d{3})+$/.test(normalized)) normalized = normalized.replace(/\./g, "");
-    else if (lastComma >= 0) normalized = normalized.replace(",", ".");
-    normalized = normalized.replace(/[^0-9.-]/g, "");
-    const amount = Number(normalized);
-    return Number.isFinite(amount) ? Math.round(amount * 100) : Number.NaN;
-  }
-
-  function formatMoney(cents) {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
-  }
-
   function formatCompactMoney(cents) {
     return new Intl.NumberFormat("pt-BR", {
       style: "currency",
@@ -854,10 +844,6 @@
       notation: "compact",
       maximumFractionDigits: 1,
     }).format(cents / 100);
-  }
-
-  function formatInputMoney(cents) {
-    return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
   }
 
   function normalizeSearch(value) {
@@ -877,6 +863,7 @@
   }
 
   function getProductKindLabel(kind) {
+    if (kind === "order") return "Encomenda";
     if (kind === "weight") return "Por gramatura";
     if (kind === "presentable") return "Presenteável";
     return "Produto";
@@ -919,6 +906,15 @@
       }
       if (productKind === "presentable") packageSize = "";
 
+      if (entry?.order !== undefined) {
+        const order = entry.order;
+        if (!["sale", "receivable"].includes(entry.type) || !order || typeof order.id !== "string" || !isValidDate(order.deliveryDate) ||
+            typeof order.packaging !== "string" || typeof order.packagingDetails !== "string" ||
+            !Array.isArray(order.items) || !order.items.length ||
+            order.items.some(item => !item || typeof item.flavor !== "string" || !Number.isSafeInteger(item.quantity) || item.quantity < 1)) {
+          throw new Error("Pedido vinculado inválido");
+        }
+      }
       const hasValidProduct =
         (!product && !productKind && quantity === 0) ||
         (productKind === "presentable" &&
@@ -935,14 +931,14 @@
         typeof entry.id !== "string" ||
         !entry.id ||
         ids.has(entry.id) ||
-        !["sale", "expense"].includes(entry.type) ||
+        (!["sale", "expense"].includes(entry.type) && !(entry.type === "receivable" && entry.order)) ||
         !isValidDate(entry.date) ||
         typeof entry.description !== "string" ||
         !entry.description.trim() ||
         typeof entry.category !== "string" ||
-        !CATEGORIES[entry.type].includes(entry.category) ||
+        !CATEGORIES[entry.type === "receivable" ? "sale" : entry.type].includes(entry.category) ||
         typeof entry.paymentMethod !== "string" ||
-        !PAYMENT_METHODS.includes(entry.paymentMethod) ||
+        (entry.type === "receivable" ? entry.paymentMethod !== "" : !PAYMENT_METHODS.includes(entry.paymentMethod)) ||
         !Number.isSafeInteger(entry.amountCents) ||
         entry.amountCents <= 0 ||
         typeof entry.notes !== "string" ||
@@ -953,6 +949,7 @@
       ids.add(entry.id);
       return {
         id: entry.id.slice(0, 100),
+        ...(entry.order ? { order: entry.order } : {}),
         type: entry.type,
         date: entry.date,
         description: entry.description.trim().slice(0, 100),

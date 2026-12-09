@@ -32,8 +32,9 @@
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=2" defer></script>
+    <script src="/js/valores.js" defer></script>
     <script src="/js/painel-dados.js" defer></script>
-    <script src="/js/caixa.js?v=20261209" defer></script>
+    <script src="/js/caixa.js?v=20261209-3" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page cash-page">
@@ -250,7 +251,8 @@
                   <label class="orders-filter">
                     <span class="sr-only">Filtrar tipo</span>
                     <select data-cash-type-filter>
-                      <option value="all">Entradas e saídas</option>
+                      <option value="all">Todas as movimentações</option>
+                      <option value="receivable">Pedidos a receber</option>
                       <option value="sale">Somente vendas</option>
                       <option value="expense">Somente saídas</option>
                     </select>

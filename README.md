@@ -157,6 +157,8 @@ A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entr
 
 A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter conectado neste aparelho** permite reabrir o navegador sem digitar a senha. **Sair** encerra a sessão deste aparelho.
 
+Cada pedido com **Valor cobrado** aparece no histórico do caixa. Enquanto estiver a receber, a data de referência é a entrega. Ao marcar **Pagamento recebido**, informe a data e a forma de pagamento. O mesmo lançamento passa a contar nas vendas e no saldo pela data do recebimento. Os itens, a embalagem e a data de entrega acompanham o lançamento. **Ver no caixa** e **Abrir pedido** ligam as duas telas. Alterações e exclusões do pedido atualizam o lançamento na mesma transação. Pedidos anteriores ganham esse vínculo ao receberem um valor.
+
 ### Lembretes no iPhone
 
 No iOS 16.4 ou superior, abra a DoSim pelo ícone da Tela de Início, entre em Pedidos e toque em **Ativar lembretes neste aparelho**. A autorização é individual por instalação. Às 9h de Brasília, os aparelhos inscritos recebem um aviso se houver pedidos em aberto para amanhã. O toque abre a agenda. A entrega depende da conexão e dos ajustes de notificações do iPhone.
@@ -169,7 +171,7 @@ A página `/caixa`, acessível pela área interna, registra vendas e saídas com
 
 Os dois painéis gravam no PostgreSQL do Supabase. Ao abrir a tela em outro aparelho, ela consulta os dados da mesma conta. **Trazer histórico deste aparelho** incorpora os registros antigos de cada navegador e conserva a cópia local. A importação de JSON também incorpora registros. Identificadores repetidos preservam a versão do banco, e pedidos distintos que tinham o mesmo número recebem números disponíveis. Confira as quantidades e os totais após a migração.
 
-O esquema está em `supabase/painel.sql`. Para reinstalar em outro projeto, execute o SQL pelo editor do Supabase, crie o usuário da equipe em Authentication e cadastre seu UUID em `dosim_private.equipe(usuario)` como administrador. Preencha `js/painel-config.js` com a URL HTTPS e a chave **publishable** do projeto. A função de acesso exige o UUID autorizado em todas as operações. A senha do usuário e as chaves administrativas ficam fora do site.
+O esquema está em `supabase/painel.sql`. Para reinstalar em outro projeto, execute o SQL pelo editor do Supabase e depois aplique `supabase/pedidos-caixa.sql` para vincular os pedidos ao caixa. Em seguida, crie o usuário da equipe em Authentication e cadastre seu UUID em `dosim_private.equipe(usuario)` como administrador. Preencha `js/painel-config.js` com a URL HTTPS e a chave **publishable** do projeto. A função de acesso exige o UUID autorizado em todas as operações. A senha do usuário e as chaves administrativas ficam fora do site.
 
 ## WhatsApp e contatos oficiais no projeto
 

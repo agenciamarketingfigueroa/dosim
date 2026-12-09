@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "dosim_orders_v1";
+  const { formatMoney, formatInputMoney, parseMoney, PAYMENT_METHODS } = DoSimValores;
   const PACKAGING = ["Individual", "3x Sim", "Outro formato"];
   const FLAVORS = [
     "Tradicional",
@@ -23,6 +24,13 @@
     const orderForm = document.querySelector("[data-orders-form]");
     const customerInput = document.querySelector("[data-orders-customer]");
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
+    const amountInput = document.querySelector("[data-orders-amount]");
+    const paidInput = document.querySelector("[data-order-paid]");
+    const paymentFields = document.querySelector("[data-payment-fields]");
+    const paymentDate = document.querySelector("[data-payment-date]");
+    const paymentMethod = document.querySelector("[data-payment-method]");
+    paymentMethod.add(new Option("Selecione", ""));
+    PAYMENT_METHODS.forEach(method => paymentMethod.add(new Option(method, method)));
     const packaging = document.querySelector("[data-orders-packaging]");
     const details = document.querySelector("[data-orders-packaging-details]");
     const detailsField = document.querySelector("[data-packaging-details]");
@@ -138,6 +146,15 @@
         return { flavor, quantity: Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1 };
       }).filter(Boolean);
 
+    const updatePaymentFields = () => {
+      const paid = paidInput.checked;
+      paymentFields.hidden = !paid;
+      paymentMethod.required = paymentDate.required = paid;
+      paymentMethod.disabled = paymentDate.disabled = !paid;
+      if (paid && !paymentDate.value) paymentDate.value = getLocalDateKey();
+    };
+    paidInput.addEventListener("change", updatePaymentFields);
+
     const updatePackaging = () => {
       const other = packaging.value === "Outro formato";
       detailsField.hidden = !other;
@@ -152,6 +169,7 @@
       editingId = null;
       editingOrder = null;
       orderForm.reset();
+      updatePaymentFields();
       updatePackaging();
       Array.from(flavorsContainer.querySelectorAll("[data-flavor-row]")).forEach((_, index) => updateFlavorRow(index));
       if (formError instanceof HTMLElement) formError.textContent = "";
@@ -204,6 +222,7 @@
                 <time class="order-card-date" datetime="${escapeHtml(order.deliveryDate)}">${escapeHtml(formatDate(order.deliveryDate))}</time>
               </div>
               <h3>${escapeHtml(order.customer)}</h3>
+              <p>${order.amountCents ? `<strong>${formatMoney(order.amountCents)}</strong> · ${order.payment ? "Recebido" : "A receber"} · <a href="/caixa/?pedido=${encodeURIComponent(order.id)}">Ver no caixa</a>` : "Valor a definir"}</p>
               <p class="order-packaging">Embalagem: ${escapeHtml(order.packaging || "A definir")}${order.packaging === "Outro formato" && order.packagingDetails ? " · " + escapeHtml(order.packagingDetails) : ""}</p>
               <div class="order-card-flavors">
                 ${order.items.map((item) => `<span>${item.quantity}× ${escapeHtml(item.flavor)}</span>`).join("")}
@@ -232,6 +251,11 @@
       editingId = id;
       editingOrder = order;
       customerInput.value = order.customer;
+      paidInput.checked = Boolean(order.payment);
+      paymentDate.value = order.payment?.date || "";
+      paymentMethod.value = order.payment?.method || "";
+      updatePaymentFields();
+      amountInput.value = order.amountCents ? formatInputMoney(order.amountCents) : "";
       packaging.value = order.packaging || "";
       details.value = order.packagingDetails || "";
       updatePackaging();
@@ -256,6 +280,12 @@
 
     const saveOrder = async (event) => {
       event.preventDefault();
+      const amountCents = parseMoney(amountInput.value);
+      if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+        formError.textContent = "Informe um valor cobrado maior que zero, em reais.";
+        amountInput.focus();
+        return;
+      }
       const customer = customerInput.value.trim();
       const deliveryDate = deliveryDateInput.value;
       const items = collectItems();
@@ -278,8 +308,17 @@
       const now = new Date().toISOString();
       const order = {
         ...(editingOrder || { id: crypto.randomUUID(), number: state.lastNumber + 1, completed: false, createdAt: now }),
-        customer, deliveryDate, items, packaging: packaging.value, updatedAt: now,
+        customer, deliveryDate, items, amountCents, packaging: packaging.value, updatedAt: now,
       };
+      if (paidInput.checked) {
+        if (!paymentDate.value || !PAYMENT_METHODS.includes(paymentMethod.value)) {
+          formError.textContent = "Informe a data e a forma do pagamento recebido.";
+          return;
+        }
+        order.payment = { date: paymentDate.value, method: paymentMethod.value };
+      } else {
+        delete order.payment;
+      }
       if (details.required) order.packagingDetails = details.value.trim();
       else delete order.packagingDetails;
       const next = await store.save(editingOrder, order);
@@ -346,6 +385,10 @@
       quantity.value = String(Math.max(1, (Number.parseInt(quantity.value, 10) || 1) + step));
     });
 
+    amountInput.addEventListener("blur", () => {
+      const cents = parseMoney(amountInput.value);
+      if (Number.isSafeInteger(cents) && cents > 0) amountInput.value = formatInputMoney(cents);
+    });
     orderForm.addEventListener("submit", saveOrder);
     customerInput.addEventListener("input", () => {
       if (formError instanceof HTMLElement) formError.textContent = "";
@@ -387,7 +430,9 @@
       if (deleteButton instanceof HTMLElement) {
         const id = deleteButton.getAttribute("data-order-delete") || "";
         const order = state.orders.find((item) => item.id === id);
-        if (!order || !globalThis.confirm(`Excluir definitivamente o pedido ${formatOrderNumber(order.number)}?`)) return;
+        if (!order) return;
+        const effect = order.amountCents ? " O lançamento vinculado também será removido do fluxo de caixa." : "";
+        if (!globalThis.confirm(`Excluir o pedido ${formatOrderNumber(order.number)}?${effect}`)) return;
         const next = await store.save(order, null);
         if (!next) return;
         state = next;
@@ -407,7 +452,9 @@
     renderAll();
     dashboard.hidden = false;
     globalThis.DoSimLembretes?.iniciar();
-    customerInput.focus();
+    const requestedId = new URLSearchParams(location.search).get("pedido");
+    if (requestedId && state.orders.some(order => order.id === requestedId)) startEditing(requestedId);
+    else customerInput.focus();
   });
 
   function normalizeState(value) {
@@ -424,6 +471,11 @@
       ) {
         throw new Error("Pedido inválido");
       }
+      if (order.amountCents !== undefined && (!Number.isSafeInteger(order.amountCents) || order.amountCents <= 0)) throw new Error("Valor do pedido inválido");
+      if (order.payment !== undefined && (!order.amountCents || !order.payment ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(order.payment.date) || !PAYMENT_METHODS.includes(order.payment.method))) {
+        throw new Error("Recebimento inválido");
+      }
       if (order.packaging !== undefined && !PACKAGING.includes(order.packaging)) throw new Error("Embalagem inválida");
       if (order.packagingDetails !== undefined && (typeof order.packagingDetails !== "string" || order.packagingDetails.length > 100)) throw new Error("Descrição de embalagem inválida");
       const items = order.items.map((item) => {
@@ -439,6 +491,8 @@
         id: order.id,
         number: order.number,
         customer: order.customer.slice(0, 80),
+        ...(order.payment ? { payment: { date: order.payment.date, method: order.payment.method } } : {}),
+        ...(order.amountCents !== undefined ? { amountCents: order.amountCents } : {}),
         ...(order.packaging !== undefined ? { packaging: order.packaging } : {}),
         ...(order.packagingDetails !== undefined ? { packagingDetails: order.packagingDetails } : {}),
         deliveryDate: order.deliveryDate,

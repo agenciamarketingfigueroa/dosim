@@ -27,13 +27,14 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="stylesheet" href="/css/pedidos.css?v=2" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=3" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=3" defer></script>
+    <script src="/js/valores.js" defer></script>
     <script src="/js/painel-dados.js" defer></script>
     <script src="/js/lembretes.js?v=1" defer></script>
-    <script src="/js/pedidos.js?v=20261209-2" defer></script>
+    <script src="/js/pedidos.js?v=20261209-3" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -62,6 +63,7 @@
             </div>
             <div class="orders-toolbar">
               <a class="btn btn-secondary btn-sm" href="/area-interna">Área interna</a>
+              <a class="btn btn-secondary btn-sm" href="/caixa/">Fluxo de caixa</a>
               <button class="btn btn-secondary btn-sm" type="button" data-orders-export>Exportar backup</button>
               <label class="btn btn-secondary btn-sm orders-import-label">
                 Importar backup
@@ -120,11 +122,30 @@
                       <option>Outro formato</option>
                     </select>
                   </label>
+                  <label class="orders-field">
+                    <span>Valor cobrado (R$)</span>
+                    <input type="text" inputmode="decimal" placeholder="0,00" required data-orders-amount />
+                  </label>
                   <label class="orders-field" data-packaging-details hidden>
                     <span>Como embalar?</span>
                     <input type="text" maxlength="100" data-orders-packaging-details />
                   </label>
                 </div>
+
+                <fieldset class="orders-flavors-fieldset">
+                  <legend>Recebimento</legend>
+                  <label><input type="checkbox" data-order-paid /> Pagamento recebido</label>
+                  <div class="orders-basic-fields" data-payment-fields hidden>
+                    <label class="orders-field">
+                      <span>Data do recebimento</span>
+                      <input type="date" data-payment-date />
+                    </label>
+                    <label class="orders-field">
+                      <span>Forma de pagamento</span>
+                      <select data-payment-method></select>
+                    </label>
+                  </div>
+                </fieldset>
 
                 <fieldset class="orders-flavors-fieldset">
                   <legend>Sabores e quantidades</legend>
