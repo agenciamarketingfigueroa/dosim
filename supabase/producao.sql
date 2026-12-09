@@ -11,9 +11,11 @@ create table if not exists dosim_private.producao (
 );
 alter table dosim_private.producao enable row level security;
 
+alter table dosim_private.producao add column if not exists sabor text check (length(trim(sabor)) between 1 and 80);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid);
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
-  biscoitos integer default null, anterior uuid default null, operacao uuid default null
+  biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
@@ -23,6 +25,7 @@ begin
   end if;
   if lote is not null then
     if operacao is null then raise exception 'Operação de gravação ausente'; end if;
+    if nullif(trim(sabor), '') is null then raise exception 'Informe o sabor'; end if;
     -- A mesma transação reserva o número e salva o lote, inclusive em dois aparelhos.
     perform pg_advisory_xact_lock(hashtextextended('dosim-diario-producao', 0));
     select * into atual from dosim_private.producao p where p.id = lote;
@@ -31,10 +34,10 @@ begin
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
       if atual.id is null then
-        insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao)
-          select lote, coalesce(max(p.numero), 0) + 1, $2, $3, $4, operacao from dosim_private.producao p;
+        insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao, sabor)
+          select lote, coalesce(max(p.numero), 0) + 1, $2, $3, $4, operacao, trim($7) from dosim_private.producao p;
       else
-        update dosim_private.producao p set massas = $2, gramas = $3, biscoitos = $4, versao = operacao
+        update dosim_private.producao p set massas = $2, gramas = $3, biscoitos = $4, versao = operacao, sabor = trim($7)
           where p.id = lote;
       end if;
     end if;
@@ -43,6 +46,6 @@ begin
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text) to authenticated;
 commit;

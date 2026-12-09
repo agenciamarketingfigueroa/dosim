@@ -21,22 +21,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     id = lote?.id || crypto.randomUUID();
     tentativa = null;
     form.reset();
+    form.elements.sabor.setCustomValidity("");
     for (const campo of ["massas", "gramas"]) {
       form.elements[campo].setCustomValidity("");
       if (lote) form.elements[campo].value = String(lote[campo]).replace(".", ",");
     }
-    if (lote) form.elements.biscoitos.value = lote.biscoitos;
+    if (lote) {
+      form.elements.biscoitos.value = lote.biscoitos;
+      form.elements.sabor.value = lote.sabor || "";
+      if (!lote.sabor) form.elements.gramas.value = "";
+    }
     titulo.textContent = lote ? "Editar lote " + codigo(lote) : "Registrar lote";
     cancelar.hidden = !lote;
   }
 
   function renderizar(lotes) {
     corpo.replaceChildren();
-    let massas = 0, biscoitos = 0, peso = 0;
+    let massas = 0, biscoitos = 0, peso = 0, massasPesadas = 0;
     for (const lote of lotes) {
       massas += lote.massas;
       biscoitos += lote.biscoitos;
-      peso += lote.gramas * lote.biscoitos;
+      if (lote.sabor) {
+        peso += lote.gramas * lote.massas;
+        massasPesadas += lote.massas;
+      }
       const linha = corpo.insertRow();
       const identificacao = document.createElement("th");
       identificacao.scope = "row";
@@ -55,16 +63,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       dia.textContent = data.format(new Date(lote.criado_em));
       identificacao.append(editar, dia);
       linha.append(identificacao);
-      for (const valor of [numero.format(lote.massas), numero.format(lote.gramas) + " g", numero.format(lote.biscoitos)]) {
+      for (const valor of [lote.sabor || "A definir", numero.format(lote.massas), lote.sabor ? numero.format(lote.gramas) + " g" : "A definir", numero.format(lote.biscoitos)]) {
         linha.insertCell().textContent = valor;
       }
     }
     if (!lotes.length) {
       const vazio = corpo.insertRow().insertCell();
-      vazio.colSpan = 4;
+      vazio.colSpan = 5;
       vazio.textContent = "Nenhum lote registrado.";
     }
-    document.querySelector("#media-gramas").textContent = biscoitos ? numero.format(peso / biscoitos) + " g por biscoito" : "—";
+    document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(peso / massasPesadas) + " g por massa" : "—";
     document.querySelector("#media-rendimento").textContent = massas ? numero.format(biscoitos / massas) + " biscoitos por massa" : "—";
   }
 
@@ -88,7 +96,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (massas === null) return;
     const gramas = decimal(form.elements.gramas);
     if (gramas === null || !form.reportValidity()) return;
-    const valores = { lote: id, massas, gramas, biscoitos: form.elements.biscoitos.valueAsNumber, anterior: edicao?.versao || null };
+    const sabor = form.elements.sabor.value.trim();
+    if (!sabor) {
+      form.elements.sabor.setCustomValidity("Informe o sabor do lote.");
+      form.elements.sabor.reportValidity();
+      return;
+    }
+    const valores = { lote: id, sabor, massas, gramas, biscoitos: form.elements.biscoitos.valueAsNumber, anterior: edicao?.versao || null };
     const assinatura = JSON.stringify(valores);
     if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
     ocupado = form.inert = true;

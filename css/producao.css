@@ -20,3 +20,8 @@
 @media (max-width: 600px) {
   .producao-tabela th, .producao-tabela td { padding: .55rem .2rem; font-size: .83rem; }
 }
+
+.producao-tabela tbody td:nth-child(2), .producao-tabela thead th:nth-child(2) {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
