@@ -95,6 +95,9 @@
     async painel(body) {
       return request(rpcPath, body, await accessToken());
     },
+    async producao(body = {}) {
+      return request("/rest/v1/rpc/dosim_producao", body, await accessToken());
+    },
     async clientes(body = {}) {
       return request("/rest/v1/rpc/dosim_clientes", body, await accessToken());
     },

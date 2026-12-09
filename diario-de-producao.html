@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MFJCJSGP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-name" content="DoSim" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="DoSim" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Diário de produção | DoSim</title>
+    <meta name="theme-color" content="#6f4e37" />
+    <link rel="icon" type="image/svg+xml" href="/assets/img/fav-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
+    <script src="/js/main.js?v=20261029" defer></script>
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=6" defer></script>
+    <link rel="stylesheet" href="/css/producao.css" />
+    <script src="/js/producao.js?v=1" defer></script>
+      <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+  </head>
+  <body class="orders-page">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+    <div class="announcement">Feito à mão <span aria-hidden="true">♥</span> para dizer, presentear e celebrar <span aria-hidden="true">♥</span> Contagem · MG</div>
+<header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="DoSim Confeitaria — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="152" height="76"></a><button class="menu-toggle" type="button" aria-label="Abrir menu principal" aria-expanded="false" aria-controls="menu-principal"><span></span><span></span><span></span></button><nav id="menu-principal" class="site-nav" aria-label="Menu principal"><ul><li><a href="/">Início</a></li><li><a href="/colecoes/">Coleções</a></li><li><a href="/produtos">Presentes</a></li><li><a href="/gramatura">Sabores</a></li><li><a href="/biscoitos-personalizados">Personalizados</a></li><li><a class="nav-order" href="/atendimento">Vamos encomendar? <span aria-hidden="true">↗</span></a></li></ul></nav></div></header>
+
+    <main id="conteudo" class="orders-main">
+      <section class="orders-dashboard" data-diario hidden>
+        <div class="container orders-shell">
+          <div class="orders-topbar">
+            <div><p class="eyebrow">Área interna</p><h1 class="section-title">Diário de produção</h1></div>
+            <a class="btn btn-secondary btn-sm" href="/area-interna/">Área interna</a>
+          </div>
+
+          <section class="orders-panel">
+            <h2 id="lote-titulo">Registrar lote</h2>
+            <form id="lote-form">
+              <div class="producao-campos">
+                <label class="orders-field"><span>Quantidade de massas feitas</span>
+                  <input name="massas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 2" /></label>
+                <label class="orders-field"><span>Gramatura por biscoito (g)</span>
+                  <input name="gramas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 12,5" /></label>
+                <label class="orders-field"><span>Quantidade de biscoitos feitos</span>
+                  <input name="biscoitos" type="number" inputmode="numeric" min="0" max="9999999" step="1" required placeholder="Ex.: 80" /></label>
+              </div>
+              <div class="orders-form-actions">
+                <button class="btn btn-primary" type="submit" disabled>Salvar lote</button>
+                <button class="btn btn-secondary" type="button" id="cancelar-lote" hidden>Cancelar edição</button>
+              </div>
+            </form>
+            <p role="status" id="producao-status"></p>
+            <button type="button" class="order-action" id="recarregar-lotes" hidden>Recarregar diário</button>
+          </section>
+
+          <section class="orders-panel producao-historico">
+            <h2 id="lotes-titulo">Lotes de produção</h2>
+            <div class="producao-tabela">
+              <table aria-labelledby="lotes-titulo">
+                <thead><tr><th scope="col">Lote</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por biscoito</th><th scope="col">Biscoitos feitos</th></tr></thead>
+                <tbody id="lotes"></tbody>
+                <tfoot><tr><th scope="row" colspan="2">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td></tr></tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><div class="container"><div class="footer-inner"><div><a class="footer-logo" href="/" aria-label="DoSim — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="155" height="80" loading="lazy"></a><p class="footer-note">Pequeno no tamanho. Grande no carinho.</p></div><div class="footer-links"><a href="/colecoes/">Nossas coleções</a><a href="/contato">Contato</a><a href="https://www.instagram.com/dosimconfeitaria/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://wa.me/5531996154698" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></div><div class="footer-bottom"><span>© <span data-current-year>2026</span> DoSim Confeitaria · Contagem, MG</span><span>Cada biscoito é um passo para o nosso sim. ♡</span><a href="/area-interna">Área interna</a></div></div></footer>
+  </body>
+</html>

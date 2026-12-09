@@ -1,0 +1,22 @@
+.producao-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .8rem;
+  margin: 1rem 0;
+}
+.producao-historico { margin-top: 1rem; }
+.producao-tabela { margin-top: .75rem; overflow-x: auto; }
+.producao-tabela table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.producao-tabela th, .producao-tabela td {
+  text-align: right;
+  vertical-align: middle;
+  padding: .75rem .5rem;
+  border-bottom: 1px solid var(--line);
+}
+.producao-tabela th:first-child { text-align: left; }
+.producao-tabela tfoot { background: var(--chip); font-weight: 700; }
+.producao-tabela tbody small { display: block; font-weight: 400; color: var(--muted); }
+#producao-status:not(:empty) { margin-top: .75rem; }
+@media (max-width: 600px) {
+  .producao-tabela th, .producao-tabela td { padding: .55rem .2rem; font-size: .83rem; }
+}

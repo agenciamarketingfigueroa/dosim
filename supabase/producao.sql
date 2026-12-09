@@ -1,0 +1,48 @@
+-- Aplicar após painel.sql.
+begin;
+create table if not exists dosim_private.producao (
+  id uuid primary key,
+  numero integer not null unique check (numero > 0),
+  criado_em timestamptz not null default now(),
+  massas numeric not null check (massas between 0.01 and 999999 and massas = round(massas, 2)),
+  gramas numeric not null check (gramas between 0.01 and 999999 and gramas = round(gramas, 2)),
+  biscoitos integer not null check (biscoitos between 0 and 9999999),
+  versao uuid not null
+);
+alter table dosim_private.producao enable row level security;
+
+create or replace function public.dosim_producao(
+  lote uuid default null, massas numeric default null, gramas numeric default null,
+  biscoitos integer default null, anterior uuid default null, operacao uuid default null
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  atual dosim_private.producao%rowtype;
+begin
+  if not exists (select 1 from dosim_private.equipe e where e.usuario = auth.uid()) then
+    raise insufficient_privilege using message = 'Conta sem acesso ao diário';
+  end if;
+  if lote is not null then
+    if operacao is null then raise exception 'Operação de gravação ausente'; end if;
+    -- A mesma transação reserva o número e salva o lote, inclusive em dois aparelhos.
+    perform pg_advisory_xact_lock(hashtextextended('dosim-diario-producao', 0));
+    select * into atual from dosim_private.producao p where p.id = lote;
+    if atual.versao is distinct from operacao then
+      if atual.versao is distinct from anterior then
+        raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
+      end if;
+      if atual.id is null then
+        insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao)
+          select lote, coalesce(max(p.numero), 0) + 1, $2, $3, $4, operacao from dosim_private.producao p;
+      else
+        update dosim_private.producao p set massas = $2, gramas = $3, biscoitos = $4, versao = operacao
+          where p.id = lote;
+      end if;
+    end if;
+  end if;
+  return (select coalesce(jsonb_agg(to_jsonb(p) order by p.numero desc), '[]')
+    from dosim_private.producao p);
+end;
+$$;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid) to authenticated;
+commit;
