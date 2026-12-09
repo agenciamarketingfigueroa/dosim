@@ -888,3 +888,12 @@
     width: 100%;
   }
 }
+
+.cash-payment-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: 85vh;
+  margin: auto;
+}
+.cash-payment-dialog:not([open]) { display: none; }
+.cash-payment-dialog::backdrop { background: rgb(34 24 21 / 45%); }
+.cash-payment-dialog form { display: grid; gap: 1rem; }

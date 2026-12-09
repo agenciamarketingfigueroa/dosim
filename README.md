@@ -157,7 +157,7 @@ A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entr
 
 A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter conectado neste aparelho** permite reabrir o navegador sem digitar a senha. **Sair** encerra a sessão deste aparelho.
 
-Cada pedido com **Valor cobrado** aparece no histórico do caixa. Enquanto estiver a receber, a data de referência é a entrega. Ao marcar **Pagamento recebido**, informe a data e a forma de pagamento. O mesmo lançamento passa a contar nas vendas e no saldo pela data do recebimento. Os itens, a embalagem e a data de entrega acompanham o lançamento. **Ver no caixa** e **Abrir pedido** ligam as duas telas. Alterações e exclusões do pedido atualizam o lançamento na mesma transação. Pedidos anteriores ganham esse vínculo ao receberem um valor.
+Cada pedido com **Valor cobrado** aparece no histórico do caixa. Enquanto estiver a receber, a data de referência é a entrega. No caixa, use **Confirmar pagamento** e informe a data e a forma de pagamento. **Desfazer recebimento** devolve o valor para A receber. O mesmo lançamento passa a contar nas vendas e no saldo pela data do recebimento. Os itens, a embalagem e a data de entrega acompanham o lançamento. **Ver no caixa** e **Abrir pedido** ligam as duas telas. Alterações e exclusões do pedido atualizam o lançamento na mesma transação. Pedidos anteriores ganham esse vínculo ao receberem um valor.
 
 ### Lembretes no iPhone
 

@@ -25,12 +25,6 @@
     const customerInput = document.querySelector("[data-orders-customer]");
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
     const amountInput = document.querySelector("[data-orders-amount]");
-    const paidInput = document.querySelector("[data-order-paid]");
-    const paymentFields = document.querySelector("[data-payment-fields]");
-    const paymentDate = document.querySelector("[data-payment-date]");
-    const paymentMethod = document.querySelector("[data-payment-method]");
-    paymentMethod.add(new Option("Selecione", ""));
-    PAYMENT_METHODS.forEach(method => paymentMethod.add(new Option(method, method)));
     const packaging = document.querySelector("[data-orders-packaging]");
     const details = document.querySelector("[data-orders-packaging-details]");
     const detailsField = document.querySelector("[data-packaging-details]");
@@ -146,15 +140,6 @@
         return { flavor, quantity: Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1 };
       }).filter(Boolean);
 
-    const updatePaymentFields = () => {
-      const paid = paidInput.checked;
-      paymentFields.hidden = !paid;
-      paymentMethod.required = paymentDate.required = paid;
-      paymentMethod.disabled = paymentDate.disabled = !paid;
-      if (paid && !paymentDate.value) paymentDate.value = getLocalDateKey();
-    };
-    paidInput.addEventListener("change", updatePaymentFields);
-
     const updatePackaging = () => {
       const other = packaging.value === "Outro formato";
       detailsField.hidden = !other;
@@ -169,7 +154,7 @@
       editingId = null;
       editingOrder = null;
       orderForm.reset();
-      updatePaymentFields();
+      amountInput.readOnly = false;
       updatePackaging();
       Array.from(flavorsContainer.querySelectorAll("[data-flavor-row]")).forEach((_, index) => updateFlavorRow(index));
       if (formError instanceof HTMLElement) formError.textContent = "";
@@ -251,10 +236,7 @@
       editingId = id;
       editingOrder = order;
       customerInput.value = order.customer;
-      paidInput.checked = Boolean(order.payment);
-      paymentDate.value = order.payment?.date || "";
-      paymentMethod.value = order.payment?.method || "";
-      updatePaymentFields();
+      amountInput.readOnly = Boolean(order.payment);
       amountInput.value = order.amountCents ? formatInputMoney(order.amountCents) : "";
       packaging.value = order.packaging || "";
       details.value = order.packagingDetails || "";
@@ -310,15 +292,6 @@
         ...(editingOrder || { id: crypto.randomUUID(), number: state.lastNumber + 1, completed: false, createdAt: now }),
         customer, deliveryDate, items, amountCents, packaging: packaging.value, updatedAt: now,
       };
-      if (paidInput.checked) {
-        if (!paymentDate.value || !PAYMENT_METHODS.includes(paymentMethod.value)) {
-          formError.textContent = "Informe a data e a forma do pagamento recebido.";
-          return;
-        }
-        order.payment = { date: paymentDate.value, method: paymentMethod.value };
-      } else {
-        delete order.payment;
-      }
       if (details.required) order.packagingDetails = details.value.trim();
       else delete order.packagingDetails;
       const next = await store.save(editingOrder, order);
@@ -431,6 +404,10 @@
         const id = deleteButton.getAttribute("data-order-delete") || "";
         const order = state.orders.find((item) => item.id === id);
         if (!order) return;
+        if (order.payment) {
+          globalThis.alert("Para excluir um pedido recebido, desfaça a confirmação do pagamento no caixa.");
+          return;
+        }
         const effect = order.amountCents ? " O lançamento vinculado também será removido do fluxo de caixa." : "";
         if (!globalThis.confirm(`Excluir o pedido ${formatOrderNumber(order.number)}?${effect}`)) return;
         const next = await store.save(order, null);

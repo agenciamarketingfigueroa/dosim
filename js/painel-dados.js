@@ -14,13 +14,13 @@
       message.textContent = text;
     }
 
-    async function send(params) {
-      const result = await DoSimInternalAuth.painel({ painel, ...params });
+    async function send(params, request = body => DoSimInternalAuth.painel({ painel, ...body })) {
+      const result = await request(params);
       const state = normalize({ ...result, version: painel === "orders" ? 1 : 3 });
       return { state, conflitos: result.conflitos, renumerados: result.renumerados };
     }
 
-    async function write(params) {
+    async function write(params, request) {
       if (busy) return null;
       busy = true;
       dashboard.inert = true;
@@ -29,7 +29,7 @@
         for (;;) {
           showStatus("Salvando no banco…");
           try {
-            const result = await send(params);
+            const result = await send(params, request);
             status.hidden = true;
             return result;
           } catch (error) {
@@ -99,6 +99,10 @@
       },
       async save(before, after) {
         const result = await write({ modo: "salvar", alteracoes: [{ id: (after || before).id, antes: before, depois: after }] });
+        return result?.state;
+      },
+      async pagamento(venda, pagamento) {
+        const result = await write({ venda, pagamento }, DoSimInternalAuth.pagamento);
         return result?.state;
       },
       async importBackup(source) {

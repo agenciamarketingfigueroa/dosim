@@ -68,6 +68,14 @@ begin
       select r.* into registro from dosim_private.registros r
         where r.painel = $1 and r.id = mudanca->>'id';
       if registro.operacao = operacao then continue; end if;
+      if modo = 'salvar' then
+        if painel = 'orders' and novo->'payment' is distinct from registro.dados->'payment' then
+          raise sqlstate 'PT409' using message = 'Confirme ou desfaça o pagamento no caixa';
+        end if;
+        if painel = 'entries' and (registro.dados ? 'order' or novo ? 'order') then
+          raise sqlstate 'PT409' using message = 'Atualize o pedido vinculado ou confirme seu recebimento';
+        end if;
+      end if;
       if modo = 'importar' and registro.id is not null then
         if registro.dados is distinct from novo then conflitos := conflitos + 1; end if;
         continue;

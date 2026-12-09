@@ -28,13 +28,13 @@
     />
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/css/pedidos.css" />
-    <link rel="stylesheet" href="/css/caixa.css" />
+    <link rel="stylesheet" href="/css/caixa.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=2" defer></script>
+    <script src="/js/internal-auth.js?v=4" defer></script>
     <script src="/js/valores.js" defer></script>
-    <script src="/js/painel-dados.js" defer></script>
-    <script src="/js/caixa.js?v=20261209-3" defer></script>
+    <script src="/js/painel-dados.js?v=4" defer></script>
+    <script src="/js/caixa.js?v=20261209-4" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page cash-page">
@@ -260,6 +260,24 @@
                 </div>
               </div>
 
+              <dialog class="orders-panel cash-payment-dialog" data-cash-payment-dialog aria-labelledby="receipt-title">
+                <form data-cash-receipt-form>
+                  <h2 id="receipt-title">Confirmar pagamento</h2>
+                  <p data-cash-receipt-summary></p>
+                  <label class="orders-field">
+                    <span>Data do recebimento</span>
+                    <input type="date" required data-cash-receipt-date />
+                  </label>
+                  <label class="orders-field">
+                    <span>Forma de pagamento</span>
+                    <select required data-cash-receipt-method></select>
+                  </label>
+                  <div class="orders-form-actions">
+                    <button class="btn btn-primary" type="submit">Confirmar pagamento</button>
+                    <button class="btn btn-secondary" type="button" data-cash-receipt-cancel>Cancelar</button>
+                  </div>
+                </form>
+              </dialog>
               <p class="orders-empty" data-cash-empty>Nenhum lançamento neste período.</p>
               <div class="cash-list" data-cash-list></div>
             </section>
