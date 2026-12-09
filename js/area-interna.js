@@ -37,13 +37,8 @@
       if (errorField instanceof HTMLElement) errorField.textContent = "";
 
       try {
-        if (!(await auth.authenticate(passwordInput.value))) {
-          if (errorField instanceof HTMLElement) errorField.textContent = "Senha incorreta.";
-          passwordInput.select();
-          return;
-        }
-
-        auth.login();
+        await auth.authenticate(loginForm.elements.email.value.trim(), passwordInput.value, loginForm.elements.persist.checked);
+        passwordInput.value = "";
         showAuthenticatedView(true);
       } catch (error) {
         if (errorField instanceof HTMLElement) {

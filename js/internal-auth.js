@@ -1,31 +1,108 @@
 (() => {
-  const AUTH_KEY = "dosim_internal_authenticated_v1";
-  const AUTH_HASH = "5b33003a928495b97792ac286d477b54dd20eb773c74ae2fb3653bc5950ad6dd";
+  const config = globalThis.DoSimConfig;
+  const key = `dosim_session_v2:${config?.url}`;
+  let refreshing;
 
-  async function digest(value) {
-    if (!globalThis.crypto?.subtle) {
-      throw new Error("Autenticação indisponível neste navegador.");
-    }
-
-    const bytes = new TextEncoder().encode(value);
-    const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
+  function storage() {
+    return localStorage.getItem(key) ? localStorage : sessionStorage;
   }
 
+  function session() {
+    return JSON.parse(storage().getItem(key) || "null");
+  }
+
+  async function request(path, body, token) {
+    if (!config?.url || !config.publishableKey) {
+      throw new Error("O banco da DoSim ainda precisa ser conectado.");
+    }
+    let response;
+    try {
+      response = await fetch(config.url.replace(/\/$/, "") + path, {
+        method: "POST",
+        headers: { apikey: config.publishableKey, "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("Não foi possível conectar. Confira a internet e tente novamente.");
+    }
+    if (!response.ok) {
+      const messages = {
+        400: "Confira o e-mail e a senha da DoSim.",
+        401: "Sua sessão expirou. Entre novamente na área interna.",
+        403: "Esta conta ainda não tem acesso ao painel da DoSim.",
+        409: "Esse registro mudou em outro aparelho. Reabra o painel para conferir a versão atual.",
+        429: "Aguarde um pouco antes de tentar novamente.",
+      };
+      throw Object.assign(new Error(messages[response.status] || "O banco não confirmou a operação. Tente novamente."), { status: response.status });
+    }
+    return response.status === 204 ? null : response.json();
+  }
+
+  function remember(data, target) {
+    target.setItem(key, JSON.stringify({
+      access: data.access_token, refresh: data.refresh_token,
+      expires: Date.now() + data.expires_in * 1000,
+    }));
+    return data.access_token;
+  }
+
+  async function accessToken() {
+    const saved = session();
+    if (!saved) throw new Error("Entre novamente na área interna.");
+    if (saved.expires > Date.now() + 30000) return saved.access;
+    async function refresh() {
+      const target = storage();
+      const current = session();
+      if (!current) throw new Error("Entre novamente na área interna.");
+      if (current.expires > Date.now() + 30000) return current.access;
+      try {
+        const data = await request("/auth/v1/token?grant_type=refresh_token", { refresh_token: current.refresh });
+        if (session()?.refresh !== current.refresh) throw new Error("A sessão mudou. Abra o painel novamente.");
+        return remember(data, target);
+      } catch (error) {
+        if ([400, 401].includes(error.status) && session()?.refresh === current.refresh) {
+          target.removeItem(key);
+          throw new Error("Sua sessão expirou. Entre novamente na área interna.");
+        }
+        throw error;
+      }
+    }
+    if (!refreshing) {
+      const operation = navigator.locks ? navigator.locks.request(key, refresh) : refresh();
+      refreshing = operation.finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+
+  window.addEventListener("storage", event => {
+    if (event.key === key && !event.newValue && !session()) location.replace("/area-interna");
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+
+  const rpcPath = "/rest/v1/rpc/dosim_painel";
   globalThis.DoSimInternalAuth = Object.freeze({
-    async authenticate(password) {
-      return (await digest(password)) === AUTH_HASH;
+    isAuthenticated: () => Boolean(session()),
+    async authenticate(email, password, persist) {
+      const data = await request("/auth/v1/token?grant_type=password", { email, password });
+      await request(rpcPath, { painel: "orders" }, data.access_token);
+      sessionStorage.removeItem(key);
+      localStorage.removeItem(key);
+      remember(data, persist ? localStorage : sessionStorage);
     },
-    isAuthenticated() {
-      return sessionStorage.getItem(AUTH_KEY) === "true";
-    },
-    login() {
-      sessionStorage.setItem(AUTH_KEY, "true");
+    async painel(body) {
+      return request(rpcPath, body, await accessToken());
     },
     logout() {
-      sessionStorage.removeItem(AUTH_KEY);
+      const token = session()?.access;
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+      if (token) fetch(config.url + "/auth/v1/logout?scope=local", {
+        method: "POST", keepalive: true,
+        headers: { apikey: config.publishableKey, Authorization: `Bearer ${token}` },
+      }).catch(() => {});
     },
   });
 })();

@@ -29,8 +29,9 @@
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/css/pedidos.css" />
     <script src="/js/main.js?v=20261029" defer></script>
-    <script src="/js/internal-auth.js" defer></script>
-    <script src="/js/area-interna.js" defer></script>
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=2" defer></script>
+    <script src="/js/area-interna.js?v=2" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -45,18 +46,22 @@
           <img src="/assets/img/logo-escura.svg" alt="DoSim" />
           <p class="eyebrow">Área interna</p>
           <h1>Entrada da equipe</h1>
-          <p class="orders-login-copy">Digite a senha para acessar as ferramentas internas da DoSim.</p>
+          <p class="orders-login-copy">Entre com o e-mail e a senha compartilhados da DoSim.</p>
           <form data-internal-login-form>
+            <label class="orders-field">
+              <span>E-mail da DoSim</span>
+              <input name="email" type="email" autocomplete="username" required />
+            </label>
             <label class="orders-field">
               <span>Senha</span>
               <input
                 type="password"
-                inputmode="numeric"
                 autocomplete="current-password"
                 required
                 data-internal-password
               />
             </label>
+            <label><input name="persist" type="checkbox" /> Manter conectado neste aparelho</label>
             <p class="orders-form-error" data-internal-login-error aria-live="polite"></p>
             <button class="btn btn-primary btn-block" type="submit">Entrar</button>
           </form>
@@ -80,7 +85,7 @@
               <div>
                 <p class="eyebrow">Financeiro</p>
                 <h2>Caixa e vendas</h2>
-                <p>Registre entradas e saídas, acompanhe os resultados e transfira os dados por backup.</p>
+                <p>Registre entradas e saídas, acompanhe as vendas e consulte o saldo.</p>
               </div>
               <a class="btn btn-primary btn-block" href="/caixa">Abrir caixa</a>
             </article>

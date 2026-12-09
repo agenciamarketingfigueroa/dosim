@@ -29,8 +29,10 @@
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/css/pedidos.css" />
     <script src="/js/main.js?v=20261029" defer></script>
-    <script src="/js/internal-auth.js" defer></script>
-    <script src="/js/pedidos.js?v=20260805-1" defer></script>
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=2" defer></script>
+    <script src="/js/painel-dados.js" defer></script>
+    <script src="/js/pedidos.js?v=20261209" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -40,30 +42,22 @@
 <header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="DoSim Confeitaria — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="152" height="76"></a><button class="menu-toggle" type="button" aria-label="Abrir menu principal" aria-expanded="false" aria-controls="menu-principal"><span></span><span></span><span></span></button><nav id="menu-principal" class="site-nav" aria-label="Menu principal"><ul><li><a href="/">Início</a></li><li><a href="/colecoes/">Coleções</a></li><li><a href="/produtos">Presentes</a></li><li><a href="/gramatura">Sabores</a></li><li><a href="/biscoitos-personalizados">Personalizados</a></li><li><a class="nav-order" href="/atendimento">Vamos encomendar? <span aria-hidden="true">↗</span></a></li></ul></nav></div></header>
 
     <main id="conteudo" class="orders-main">
-      <section class="orders-login" data-orders-login>
-        <div class="orders-login-card">
-          <img src="/assets/img/logo-escura.svg" alt="DoSim" />
-          <p class="eyebrow">Área interna</p>
-          <h1>Controle de pedidos</h1>
-          <p class="orders-login-copy">Digite a senha para acessar os pedidos salvos neste dispositivo.</p>
-          <form data-orders-login-form>
-            <label class="orders-field">
-              <span>Senha</span>
-              <input type="password" inputmode="numeric" autocomplete="current-password" required data-orders-password />
-            </label>
-            <p class="orders-form-error" data-orders-login-error aria-live="polite"></p>
-            <button class="btn btn-primary btn-block" type="submit">Entrar</button>
-          </form>
-        </div>
-      </section>
-
+      <div class="container" data-sync-status role="status">
+        <p data-sync-message>Carregando os registros da DoSim…</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-sync-retry hidden>Tentar novamente</button>
+        <a href="/area-interna" data-sync-back>Voltar à área interna</a>
+      </div>
       <section class="orders-dashboard" data-orders-dashboard hidden>
         <div class="container orders-shell">
+          <div data-legacy hidden>
+            <p data-legacy-message></p>
+            <button class="btn btn-secondary btn-sm" type="button" data-legacy-import>Trazer histórico deste aparelho</button>
+          </div>
           <div class="orders-topbar">
             <div>
               <p class="eyebrow">Área interna</p>
               <h1 class="section-title">Controle de pedidos</h1>
-              <p class="section-copy">Pedidos salvos somente neste navegador.</p>
+              <p class="section-copy">Pedidos compartilhados da DoSim.</p>
             </div>
             <div class="orders-toolbar">
               <a class="btn btn-secondary btn-sm" href="/area-interna">Área interna</a>

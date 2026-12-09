@@ -43,7 +43,7 @@
   const PACKAGE_SIZES = ["200 g", "300 g", "500 g", "Outra"];
   const CHART_COLORS = ["#6f4e37", "#b98567", "#52745c", "#d2a85e", "#8c7188", "#67838a"];
 
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
     const auth = globalThis.DoSimInternalAuth;
     if (!auth?.isAuthenticated()) {
       globalThis.location.replace("/area-interna");
@@ -132,7 +132,9 @@
       return;
     }
 
-    let state = loadState();
+    const store = DoSimPainel("entries", STORAGE_KEY, normalizeState);
+    let state;
+    let editingEntry = null;
     let editingId = null;
     let selectedMonth = getLocalDateKey().slice(0, 7);
     let toastTimer = null;
@@ -253,6 +255,7 @@
 
     const resetForm = () => {
       editingId = null;
+      editingEntry = null;
       form.reset();
       setSelectedType("sale");
       updateCategories();
@@ -573,6 +576,7 @@
       const entry = state.entries.find((item) => item.id === id);
       if (!entry) return;
       editingId = id;
+      editingEntry = entry;
       setSelectedType(entry.type);
       updateCategories(entry.category);
       updateProductFields(entry.product, entry.quantity, entry.productKind, entry.packageSize);
@@ -590,7 +594,7 @@
       descriptionInput.focus();
     };
 
-    const saveEntry = (event) => {
+    const saveEntry = async (event) => {
       event.preventDefault();
       const type = getSelectedType();
       const description = descriptionInput.value.trim();
@@ -627,65 +631,16 @@
       }
 
       const now = new Date().toISOString();
-      let nextState;
-      let successMessage;
-      if (editingId) {
-        const entry = state.entries.find((item) => item.id === editingId);
-        if (!entry) return;
-        nextState = {
-          ...state,
-          entries: state.entries.map((item) =>
-            item.id === editingId
-              ? {
-                  ...item,
-                  type,
-                  date: dateInput.value,
-                  description,
-                  category: categorySelect.value,
-                  paymentMethod: paymentSelect.value,
-                  amountCents,
-                  productKind,
-                  product,
-                  packageSize,
-                  quantity,
-                  notes: notesInput.value.trim(),
-                  updatedAt: now,
-                }
-              : item
-          ),
-        };
-        successMessage = "Lançamento atualizado.";
-      } else {
-        nextState = {
-          ...state,
-          entries: [
-            ...state.entries,
-            {
-              id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-              type,
-              date: dateInput.value,
-              description,
-              category: categorySelect.value,
-              paymentMethod: paymentSelect.value,
-              amountCents,
-              productKind,
-              product,
-              packageSize,
-              quantity,
-              notes: notesInput.value.trim(),
-              createdAt: now,
-              updatedAt: now,
-            },
-          ],
-        };
-        successMessage = type === "sale" ? "Venda registrada." : "Saída registrada.";
-      }
-
-      if (!saveState(nextState)) {
-        setFormError("Não foi possível salvar. Exporte um backup e libere espaço no navegador.");
-        return;
-      }
-      state = nextState;
+      const entry = {
+        ...(editingEntry || { id: crypto.randomUUID(), createdAt: now }),
+        type, date: dateInput.value, description, category: categorySelect.value,
+        paymentMethod: paymentSelect.value, amountCents, productKind, product,
+        packageSize, quantity, notes: notesInput.value.trim(), updatedAt: now,
+      };
+      const successMessage = editingEntry ? "Lançamento atualizado." : (type === "sale" ? "Venda registrada." : "Saída registrada.");
+      const next = await store.save(editingEntry, entry);
+      if (!next) return;
+      state = next;
       resetForm();
       renderAll();
       showToast(successMessage);
@@ -720,14 +675,9 @@
           throw new Error("Backup incompatível");
         }
         const imported = normalizeState(parsed.data);
-        const message = `Esta importação substituirá os dados atuais por ${pluralize(
-          imported.entries.length,
-          "lançamento",
-          "lançamentos"
-        )}. Deseja continuar?`;
-        if (!globalThis.confirm(message)) return;
-        if (!saveState(imported)) throw new Error("Falha ao salvar");
-        state = imported;
+        const next = await store.importBackup(imported);
+        if (!next) return;
+        state = next;
         resetForm();
         renderAll();
         showToast("Sessão importada com sucesso.");
@@ -808,7 +758,7 @@
     exportButton?.addEventListener("click", exportSession);
     importInput?.addEventListener("change", importSession);
 
-    list.addEventListener("click", (event) => {
+    list.addEventListener("click", async (event) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       const editButton = target.closest("[data-cash-edit]");
@@ -821,12 +771,9 @@
       const id = deleteButton.getAttribute("data-cash-delete") || "";
       const entry = state.entries.find((item) => item.id === id);
       if (!entry || !globalThis.confirm(`Excluir o lançamento “${entry.description}”?`)) return;
-      const nextState = { ...state, entries: state.entries.filter((item) => item.id !== id) };
-      if (!saveState(nextState)) {
-        globalThis.alert("Não foi possível excluir o lançamento.");
-        return;
-      }
-      state = nextState;
+      const next = await store.save(entry, null);
+      if (!next) return;
+      state = next;
       if (editingId === id) resetForm();
       renderAll();
       showToast("Lançamento excluído.");
@@ -837,6 +784,8 @@
       globalThis.location.replace("/area-interna");
     });
 
+    state = await store.open(next => { state = next; resetForm(); renderAll(); });
+    if (!state) return;
     resetForm();
     renderAll();
     dashboard.hidden = false;
@@ -1022,21 +971,4 @@
     return { version: 3, entries };
   }
 
-  function loadState() {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? normalizeState(JSON.parse(saved)) : { version: 3, entries: [] };
-    } catch {
-      return { version: 3, entries: [] };
-    }
-  }
-
-  function saveState(state) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      return true;
-    } catch {
-      return false;
-    }
-  }
 })();

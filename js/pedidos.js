@@ -11,18 +11,14 @@
     "Queijo para Assar",
   ];
 
-  document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", async () => {
     const auth = globalThis.DoSimInternalAuth;
     if (!auth?.isAuthenticated()) {
       globalThis.location.replace("/area-interna");
       return;
     }
 
-    const loginPanel = document.querySelector("[data-orders-login]");
     const dashboard = document.querySelector("[data-orders-dashboard]");
-    const loginForm = document.querySelector("[data-orders-login-form]");
-    const passwordInput = document.querySelector("[data-orders-password]");
-    const loginError = document.querySelector("[data-orders-login-error]");
     const orderForm = document.querySelector("[data-orders-form]");
     const customerInput = document.querySelector("[data-orders-customer]");
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
@@ -45,11 +41,8 @@
     const toast = document.querySelector("[data-orders-toast]");
 
     if (
-      !(loginPanel instanceof HTMLElement) ||
       !auth ||
       !(dashboard instanceof HTMLElement) ||
-      !(loginForm instanceof HTMLFormElement) ||
-      !(passwordInput instanceof HTMLInputElement) ||
       !(orderForm instanceof HTMLFormElement) ||
       !(customerInput instanceof HTMLInputElement) ||
       !(deliveryDateInput instanceof HTMLInputElement) ||
@@ -59,7 +52,9 @@
       return;
     }
 
-    let state = loadState();
+    const store = DoSimPainel("orders", STORAGE_KEY, normalizeState);
+    let state;
+    let editingOrder = null;
     let editingId = null;
     let toastTimer = null;
 
@@ -96,18 +91,6 @@
       toastTimer = globalThis.setTimeout(() => {
         toast.hidden = true;
       }, 2600);
-    };
-
-    const setAuthenticatedView = (authenticated) => {
-      loginPanel.hidden = authenticated;
-      dashboard.hidden = !authenticated;
-      if (authenticated) {
-        renderAll();
-        customerInput.focus();
-      } else {
-        passwordInput.value = "";
-        passwordInput.focus();
-      }
     };
 
     const createFlavorFields = () => {
@@ -153,6 +136,7 @@
 
     const resetForm = () => {
       editingId = null;
+      editingOrder = null;
       orderForm.reset();
       Array.from(flavorsContainer.querySelectorAll("[data-flavor-row]")).forEach((_, index) => updateFlavorRow(index));
       if (formError instanceof HTMLElement) formError.textContent = "";
@@ -230,6 +214,7 @@
       const order = state.orders.find((item) => item.id === id);
       if (!order) return;
       editingId = id;
+      editingOrder = order;
       customerInput.value = order.customer;
       deliveryDateInput.value = order.deliveryDate;
       FLAVORS.forEach((flavor, index) => {
@@ -250,7 +235,7 @@
       globalThis.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    const saveOrder = (event) => {
+    const saveOrder = async (event) => {
       event.preventDefault();
       const customer = customerInput.value.trim();
       const deliveryDate = deliveryDateInput.value;
@@ -262,30 +247,16 @@
         return;
       }
 
-      if (editingId) {
-        const order = state.orders.find((item) => item.id === editingId);
-        if (!order) return;
-        order.customer = customer;
-        order.deliveryDate = deliveryDate;
-        order.items = items;
-        order.updatedAt = new Date().toISOString();
-        showToast(`${formatOrderNumber(order.number)} atualizado.`);
-      } else {
-        state.lastNumber += 1;
-        state.orders.push({
-          id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-          number: state.lastNumber,
-          customer,
-          deliveryDate,
-          items,
-          completed: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        });
-        showToast(`${formatOrderNumber(state.lastNumber)} adicionado.`);
-      }
-
-      saveState(state);
+      const now = new Date().toISOString();
+      const order = {
+        ...(editingOrder || { id: crypto.randomUUID(), number: state.lastNumber + 1, completed: false, createdAt: now }),
+        customer, deliveryDate, items, updatedAt: now,
+      };
+      const next = await store.save(editingOrder, order);
+      if (!next) return;
+      state = next;
+      const saved = next.orders.find(item => item.id === order.id);
+      showToast(`${formatOrderNumber(saved.number)} salvo.`);
       resetForm();
       renderAll();
     };
@@ -308,9 +279,9 @@
       try {
         const parsed = JSON.parse(await importInput.files[0].text());
         const imported = normalizeState(parsed);
-        if (!globalThis.confirm(`Substituir os dados atuais por ${imported.orders.length} pedido(s) do backup?`)) return;
-        state = imported;
-        saveState(state);
+        const next = await store.importBackup(imported);
+        if (!next) return;
+        state = next;
         resetForm();
         renderAll();
         showToast("Backup importado.");
@@ -321,26 +292,10 @@
       }
     };
 
+    state = await store.open(next => { state = next; resetForm(); renderAll(); });
+    if (!state) return;
     createFlavorFields();
     resetForm();
-
-    loginForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (loginError instanceof HTMLElement) loginError.textContent = "";
-      try {
-        if (!(await auth.authenticate(passwordInput.value))) {
-          if (loginError instanceof HTMLElement) loginError.textContent = "Senha incorreta.";
-          passwordInput.select();
-          return;
-        }
-        auth.login();
-        setAuthenticatedView(true);
-      } catch (error) {
-        if (loginError instanceof HTMLElement) {
-          loginError.textContent = error instanceof Error ? error.message : "Não foi possível autenticar.";
-        }
-      }
-    });
 
     flavorsContainer.addEventListener("change", (event) => {
       const target = event.target;
@@ -374,7 +329,7 @@
     if (exportButton instanceof HTMLButtonElement) exportButton.addEventListener("click", exportBackup);
     if (importInput instanceof HTMLInputElement) importInput.addEventListener("change", importBackup);
 
-    list.addEventListener("click", (event) => {
+    list.addEventListener("click", async (event) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       const editButton = target.closest("[data-order-edit]");
@@ -389,11 +344,13 @@
       if (toggleButton instanceof HTMLElement) {
         const order = state.orders.find((item) => item.id === toggleButton.getAttribute("data-order-toggle"));
         if (!order) return;
-        order.completed = !order.completed;
-        order.updatedAt = new Date().toISOString();
-        saveState(state);
+        const changed = { ...order, completed: !order.completed, updatedAt: new Date().toISOString() };
+        const next = await store.save(order, changed);
+        if (!next) return;
+        state = next;
+        if (editingId === order.id) resetForm();
         renderAll();
-        showToast(`${formatOrderNumber(order.number)} ${order.completed ? "concluído" : "reaberto"}.`);
+        showToast(`${formatOrderNumber(order.number)} ${changed.completed ? "concluído" : "reaberto"}.`);
         return;
       }
 
@@ -401,8 +358,9 @@
         const id = deleteButton.getAttribute("data-order-delete") || "";
         const order = state.orders.find((item) => item.id === id);
         if (!order || !globalThis.confirm(`Excluir definitivamente o pedido ${formatOrderNumber(order.number)}?`)) return;
-        state.orders = state.orders.filter((item) => item.id !== id);
-        saveState(state);
+        const next = await store.save(order, null);
+        if (!next) return;
+        state = next;
         if (editingId === id) resetForm();
         renderAll();
         showToast("Pedido excluído.");
@@ -416,7 +374,9 @@
       });
     }
 
-    setAuthenticatedView(true);
+    renderAll();
+    dashboard.hidden = false;
+    customerInput.focus();
   });
 
   function normalizeState(value) {
@@ -457,16 +417,4 @@
     return { version: 1, lastNumber: Math.max(Number.parseInt(value.lastNumber, 10) || 0, maximumNumber), orders };
   }
 
-  function loadState() {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? normalizeState(JSON.parse(saved)) : { version: 1, lastNumber: 0, orders: [] };
-    } catch {
-      return { version: 1, lastNumber: 0, orders: [] };
-    }
-  }
-
-  function saveState(state) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }
 })();

@@ -151,17 +151,19 @@ Esses valores devem ser recalibrados depois da coleta em horário de pico. Para 
 
 O cálculo é uma estimativa exibida ao cliente e é incluído na mensagem de pedido do WhatsApp.
 
-## Controle local de pedidos
+## Controle de pedidos
 
 A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entrega, sabores e quantidades. Os pedidos recebem numeração sequencial automática e podem ser editados, concluídos, reabertos ou excluídos.
 
-Os dados são armazenados no `localStorage` do navegador e não são sincronizados entre dispositivos. Use **Exportar backup** regularmente para evitar perda de dados caso o armazenamento do navegador seja apagado. A senha da página é apenas uma barreira visual em um site estático; autenticação realmente segura exige backend.
+A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter conectado neste aparelho** permite reabrir o navegador sem digitar a senha. **Sair** encerra a sessão deste aparelho.
 
 ## Caixa e controle de vendas
 
 A página `/caixa`, acessível pela área interna, registra vendas e saídas com data, categoria, forma de pagamento e valor. Nas vendas, também são informados o presenteável ou o sabor vendido por gramatura, o peso da embalagem (incluindo gramaturas personalizadas) e a quantidade. A aba **Dashboard** mostra vendas, despesas, resultado, ticket médio, produtos mais vendidos, evolução do faturamento e distribuição por forma de pagamento para o mês selecionado ou para todo o período. A tela também permite busca, filtros, edição e exclusão dos lançamentos.
 
-Assim como os pedidos, o caixa usa apenas o `localStorage`. **Exportar sessão** gera um arquivo JSON com todos os lançamentos; **Importar sessão** restaura esse arquivo e substitui os dados locais do navegador atual. Exporte uma cópia com frequência e antes de trocar de dispositivo ou limpar os dados do navegador.
+Os dois painéis gravam no PostgreSQL do Supabase. Ao abrir a tela em outro aparelho, ela consulta os dados da mesma conta. **Trazer histórico deste aparelho** incorpora os registros antigos de cada navegador e conserva a cópia local. A importação de JSON também incorpora registros. Identificadores repetidos preservam a versão do banco, e pedidos distintos que tinham o mesmo número recebem números disponíveis. Confira as quantidades e os totais após a migração.
+
+O esquema está em `supabase/painel.sql`. Para reinstalar em outro projeto, execute o SQL pelo editor do Supabase, crie o usuário da equipe em Authentication e cadastre seu UUID em `dosim_private.equipe(usuario)` como administrador. Preencha `js/painel-config.js` com a URL HTTPS e a chave **publishable** do projeto. A função de acesso exige o UUID autorizado em todas as operações. A senha do usuário e as chaves administrativas ficam fora do site.
 
 ## WhatsApp e contatos oficiais no projeto
 
