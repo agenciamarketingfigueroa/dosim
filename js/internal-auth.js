@@ -28,7 +28,9 @@
     }
     if (!response.ok) {
       const messages = {
-        400: "Confira o e-mail e a senha da DoSim.",
+        400: path === "/auth/v1/token?grant_type=password"
+          ? "Confira o e-mail e a senha da DoSim."
+          : "O banco recusou a operação. Confira os dados e tente novamente.",
         401: "Sua sessão expirou. Entre novamente na área interna.",
         403: "Esta conta ainda não tem acesso ao painel da DoSim.",
         409: "Esse registro mudou em outro aparelho. Reabra o painel para conferir a versão atual.",
