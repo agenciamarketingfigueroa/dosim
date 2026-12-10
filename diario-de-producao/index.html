@@ -31,8 +31,8 @@
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=6" defer></script>
-    <link rel="stylesheet" href="/css/producao.css?v=2" />
-    <script src="/js/producao.js?v=2" defer></script>
+    <link rel="stylesheet" href="/css/producao.css?v=3" />
+    <script src="/js/producao.js?v=3" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -53,6 +53,8 @@
             <h2 id="lote-titulo">Registrar lote</h2>
             <form id="lote-form">
               <div class="producao-campos">
+                <label class="orders-field"><span>Data de produção</span>
+                  <input name="data_producao" type="date" required /></label>
                 <label class="orders-field"><span>Sabor</span>
                   <input name="sabor" type="text" list="sabores" maxlength="80" required placeholder="Escolha ou digite o sabor" /></label>
                 <datalist id="sabores">
@@ -80,9 +82,9 @@
             <h2 id="lotes-titulo">Lotes de produção</h2>
             <div class="producao-tabela">
               <table aria-labelledby="lotes-titulo">
-                <thead><tr><th scope="col">Lote</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos feitos</th></tr></thead>
+                <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos feitos</th></tr></thead>
                 <tbody id="lotes"></tbody>
-                <tfoot><tr><th scope="row" colspan="3">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td></tr></tfoot>
+                <tfoot><tr><th scope="row" colspan="4">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td></tr></tfoot>
               </table>
             </div>
           </section>
