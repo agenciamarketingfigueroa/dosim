@@ -40,11 +40,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderizar(lotes) {
     corpo.replaceChildren();
     let massasCortadas = 0, biscoitos = 0, peso = 0, massasPesadas = 0, totalPerdas = 0;
+    let perdasAposCorte = 0;
     for (const lote of lotes) {
+      const perdas = lote.perdas ?? 0;
       const aguardaCorte = lote.biscoitos == null;
       if (!aguardaCorte) {
         massasCortadas += lote.massas;
         biscoitos += lote.biscoitos;
+        perdasAposCorte += perdas;
       }
       if (lote.sabor) {
         peso += lote.gramas * lote.massas;
@@ -86,7 +89,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         corte.textContent = numero.format(lote.biscoitos);
       }
-      const perdas = lote.perdas ?? 0;
       linha.insertCell().textContent = numero.format(perdas);
       totalPerdas += perdas;
     }
@@ -97,6 +99,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(peso / massasPesadas) + " g por massa" : "—";
     document.querySelector("#media-rendimento").textContent = massasCortadas ? numero.format(biscoitos / massasCortadas) + " biscoitos por massa" : "—";
+    document.querySelector("#media-perdas").textContent = massasCortadas ? numero.format(perdasAposCorte / massasCortadas) + " un. por massa" : "—";
     document.querySelector("#total-perdas").textContent = numero.format(totalPerdas);
   }
 

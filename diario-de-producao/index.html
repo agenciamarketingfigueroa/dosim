@@ -32,7 +32,7 @@
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=7" defer></script>
     <link rel="stylesheet" href="/css/producao.css?v=4" />
-    <script src="/js/producao.js?v=5" defer></script>
+    <script src="/js/producao.js?v=6" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -87,8 +87,12 @@
                 <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos cortados</th><th scope="col">Perdas (unidades)</th></tr></thead>
                 <tbody id="lotes"></tbody>
                 <tfoot>
-                  <tr><th scope="row" colspan="4">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td><td></td></tr>
-                  <tr><th scope="row" colspan="6">Total de perdas (unidades)</th><td id="total-perdas">0</td></tr>
+                  <tr>
+                    <th scope="row" colspan="4">Média geral</th>
+                    <td id="media-gramas">—</td>
+                    <td id="media-rendimento">—</td>
+                    <td><span id="media-perdas">—</span> <small>(<span id="total-perdas">0</span> no total)</small></td>
+                  </tr>
                 </tfoot>
               </table>
             </div>
