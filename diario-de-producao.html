@@ -32,7 +32,7 @@
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=6" defer></script>
     <link rel="stylesheet" href="/css/producao.css?v=4" />
-    <script src="/js/producao.js?v=3" defer></script>
+    <script src="/js/producao.js?v=4" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -66,8 +66,8 @@
                   <input name="massas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 2" /></label>
                 <label class="orders-field"><span>Peso de uma massa inteira (g)</span>
                   <input name="gramas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 650" /></label>
-                <label class="orders-field"><span>Quantidade de biscoitos feitos</span>
-                  <input name="biscoitos" type="number" inputmode="numeric" min="0" max="9999999" step="1" required placeholder="Ex.: 80" /></label>
+                <label class="orders-field"><span>Biscoitos cortados (opcional)</span>
+                  <input name="biscoitos" type="number" inputmode="numeric" min="0" max="9999999" step="1" placeholder="Preencha após o corte" /></label>
               </div>
               <div class="orders-form-actions">
                 <button class="btn btn-primary" type="submit" disabled>Salvar lote</button>
@@ -82,7 +82,7 @@
             <h2 id="lotes-titulo">Lotes de produção</h2>
             <div class="producao-tabela">
               <table aria-labelledby="lotes-titulo">
-                <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos feitos</th></tr></thead>
+                <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos cortados</th></tr></thead>
                 <tbody id="lotes"></tbody>
                 <tfoot><tr><th scope="row" colspan="4">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td></tr></tfoot>
               </table>

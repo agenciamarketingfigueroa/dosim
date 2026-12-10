@@ -28,7 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (lote) form.elements[campo].value = String(lote[campo]).replace(".", ",");
     }
     if (lote) {
-      form.elements.biscoitos.value = lote.biscoitos;
+      form.elements.biscoitos.value = lote.biscoitos ?? "";
       form.elements.sabor.value = lote.sabor || "";
       if (!lote.sabor) form.elements.gramas.value = "";
     }
@@ -38,10 +38,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderizar(lotes) {
     corpo.replaceChildren();
-    let massas = 0, biscoitos = 0, peso = 0, massasPesadas = 0;
+    let massasCortadas = 0, biscoitos = 0, peso = 0, massasPesadas = 0;
     for (const lote of lotes) {
-      massas += lote.massas;
-      biscoitos += lote.biscoitos;
+      const aguardaCorte = lote.biscoitos == null;
+      if (!aguardaCorte) {
+        massasCortadas += lote.massas;
+        biscoitos += lote.biscoitos;
+      }
       if (lote.sabor) {
         peso += lote.gramas * lote.massas;
         massasPesadas += lote.massas;
@@ -54,20 +57,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       editar.className = "order-action";
       editar.textContent = codigo(lote);
       editar.setAttribute("aria-label", "Editar lote " + codigo(lote));
-      editar.onclick = () => {
+      const abrirEdicao = campo => {
         if (ocupado) return;
         preparar(lote);
         status.textContent = "";
-        form.elements.massas.focus();
+        campo.focus();
       };
+      editar.onclick = () => abrirEdicao(form.elements.massas);
       identificacao.append(editar);
       linha.append(identificacao);
       const dia = document.createElement("time");
       dia.dateTime = lote.data_producao;
       dia.textContent = lote.data_producao.split("-").reverse().join("/");
       linha.insertCell().append(dia);
-      for (const valor of [lote.sabor || "A definir", numero.format(lote.massas), lote.sabor ? numero.format(lote.gramas) + " g" : "A definir", numero.format(lote.biscoitos)]) {
+      for (const valor of [lote.sabor || "A definir", numero.format(lote.massas), lote.sabor ? numero.format(lote.gramas) + " g" : "A definir"]) {
         linha.insertCell().textContent = valor;
+      }
+      const corte = linha.insertCell();
+      if (aguardaCorte) {
+        const informar = document.createElement("button");
+        informar.type = "button";
+        informar.className = "order-action";
+        informar.textContent = "Informar quantidade";
+        informar.setAttribute("aria-label", "Informar quantidade cortada do lote " + codigo(lote));
+        informar.onclick = () => abrirEdicao(form.elements.biscoitos);
+        corte.append("Aguardando corte", document.createElement("br"), informar);
+      } else {
+        corte.textContent = numero.format(lote.biscoitos);
       }
     }
     if (!lotes.length) {
@@ -76,7 +92,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       vazio.textContent = "Nenhum lote registrado.";
     }
     document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(peso / massasPesadas) + " g por massa" : "—";
-    document.querySelector("#media-rendimento").textContent = massas ? numero.format(biscoitos / massas) + " biscoitos por massa" : "—";
+    document.querySelector("#media-rendimento").textContent = massasCortadas ? numero.format(biscoitos / massasCortadas) + " biscoitos por massa" : "—";
   }
 
   function decimal(input) {
@@ -105,7 +121,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       form.elements.sabor.reportValidity();
       return;
     }
-    const valores = { lote: id, data_producao: form.elements.data_producao.value, sabor, massas, gramas, biscoitos: form.elements.biscoitos.valueAsNumber, anterior: edicao?.versao || null };
+    const valores = { lote: id, data_producao: form.elements.data_producao.value, sabor, massas, gramas, biscoitos: form.elements.biscoitos.value === "" ? null : form.elements.biscoitos.valueAsNumber, anterior: edicao?.versao || null };
     const assinatura = JSON.stringify(valores);
     if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
     ocupado = form.inert = true;

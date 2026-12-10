@@ -6,10 +6,11 @@ create table if not exists dosim_private.producao (
   criado_em timestamptz not null default now(),
   massas numeric not null check (massas between 0.01 and 999999 and massas = round(massas, 2)),
   gramas numeric not null check (gramas between 0.01 and 999999 and gramas = round(gramas, 2)),
-  biscoitos integer not null check (biscoitos between 0 and 9999999),
+  biscoitos integer check (biscoitos between 0 and 9999999),
   versao uuid not null
 );
 alter table dosim_private.producao enable row level security;
+alter table dosim_private.producao alter column biscoitos drop not null;
 
 alter table dosim_private.producao add column if not exists sabor text check (length(trim(sabor)) between 1 and 80);
 alter table dosim_private.producao add column if not exists data_producao date;
