@@ -32,7 +32,7 @@
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=7" defer></script>
     <link rel="stylesheet" href="/css/producao.css?v=4" />
-    <script src="/js/producao.js?v=4" defer></script>
+    <script src="/js/producao.js?v=5" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -68,6 +68,8 @@
                   <input name="gramas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 650" /></label>
                 <label class="orders-field"><span>Biscoitos cortados (opcional)</span>
                   <input name="biscoitos" type="number" inputmode="numeric" min="0" max="9999999" step="1" placeholder="Preencha após o corte" /></label>
+                <label class="orders-field"><span>Perdas (unidades)</span>
+                  <input name="perdas" type="number" inputmode="numeric" min="0" max="9999999" step="1" value="0" required /></label>
               </div>
               <div class="orders-form-actions">
                 <button class="btn btn-primary" type="submit" disabled>Salvar lote</button>
@@ -82,9 +84,12 @@
             <h2 id="lotes-titulo">Lotes de produção</h2>
             <div class="producao-tabela">
               <table aria-labelledby="lotes-titulo">
-                <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos cortados</th></tr></thead>
+                <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos cortados</th><th scope="col">Perdas (unidades)</th></tr></thead>
                 <tbody id="lotes"></tbody>
-                <tfoot><tr><th scope="row" colspan="4">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td></tr></tfoot>
+                <tfoot>
+                  <tr><th scope="row" colspan="4">Média geral</th><td id="media-gramas">—</td><td id="media-rendimento">—</td><td></td></tr>
+                  <tr><th scope="row" colspan="6">Total de perdas (unidades)</th><td id="total-perdas">0</td></tr>
+                </tfoot>
               </table>
             </div>
           </section>

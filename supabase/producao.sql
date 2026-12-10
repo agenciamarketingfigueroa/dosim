@@ -11,6 +11,7 @@ create table if not exists dosim_private.producao (
 );
 alter table dosim_private.producao enable row level security;
 alter table dosim_private.producao alter column biscoitos drop not null;
+alter table dosim_private.producao add column if not exists perdas integer not null default 0 check (perdas between 0 and 9999999);
 
 alter table dosim_private.producao add column if not exists sabor text check (length(trim(sabor)) between 1 and 80);
 alter table dosim_private.producao add column if not exists data_producao date;
@@ -19,10 +20,11 @@ update dosim_private.producao set data_producao = (criado_em at time zone 'Ameri
 alter table dosim_private.producao alter column data_producao set not null;
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date);
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
   biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null,
-  data_producao date default null
+  data_producao date default null, perdas integer default null
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
@@ -41,12 +43,12 @@ begin
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
       if atual.id is null then
-        insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao, sabor, data_producao)
+        insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao, sabor, data_producao, perdas)
           select lote, coalesce(max(p.numero), 0) + 1, $2, $3, $4, operacao, trim($7),
-            coalesce($8, (now() at time zone 'America/Sao_Paulo')::date) from dosim_private.producao p;
+            coalesce($8, (now() at time zone 'America/Sao_Paulo')::date), coalesce($9, 0) from dosim_private.producao p;
       else
         update dosim_private.producao p set massas = $2, gramas = $3, biscoitos = $4, versao = operacao, sabor = trim($7),
-          data_producao = coalesce($8, p.data_producao)
+          data_producao = coalesce($8, p.data_producao), perdas = coalesce($9, p.perdas)
           where p.id = lote;
       end if;
     end if;
@@ -55,6 +57,6 @@ begin
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer) to authenticated;
 commit;
