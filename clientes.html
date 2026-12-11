@@ -27,12 +27,12 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=5" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=5" defer></script>
-    <script src="/js/lembretes.js?v=2" defer></script>
-    <script src="/js/clientes.js?v=1" defer></script>
+    <script src="/js/lembretes.js?v=3" defer></script>
+    <script src="/js/clientes.js?v=2" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -54,23 +54,41 @@
             <span role="status" data-reminders-status></span>
           </div>
 
-          <div class="orders-layout">
-            <section class="orders-panel">
-              <h2 data-client-title>Novo cliente</h2>
-              <form data-client-form>
-                <label class="orders-field"><span>Nome do cliente</span><input name="nome" maxlength="80" required autocomplete="name" /></label>
-                <label class="orders-field"><span>Telefone (opcional)</span><input name="telefone" type="tel" maxlength="40" autocomplete="tel" /></label>
-                <label class="orders-field"><span>Moldes que já temos para este cliente</span>
-                  <textarea name="moldes" rows="4" placeholder="Escreva um molde por linha"></textarea></label>
-                <div class="orders-form-actions"><button type="submit" class="btn btn-primary">Salvar cliente</button>
-                  <button data-client-cancel type="button" class="btn btn-secondary" hidden>Cancelar edição</button></div>
-              </form>
-              <p role="status" data-client-status></p>
-            </section>
-            <section class="orders-panel"><h2>Clientes cadastrados</h2>
-              <label class="orders-field"><span>Buscar por nome ou telefone</span><input type="search" data-client-search /></label>
-              <div class="orders-list" data-client-list></div>
-            </section>
+          <p role="status" data-client-status></p>
+          <section class="orders-panel" data-client-directory hidden>
+            <div class="orders-panel-heading">
+              <h2>Clientes cadastrados</h2>
+              <a class="btn btn-primary btn-sm" href="/clientes/?novo=1">Novo cliente</a>
+            </div>
+            <label class="orders-field"><span>Buscar por nome ou telefone</span><input type="search" data-client-search /></label>
+            <div class="orders-list" data-client-list></div>
+          </section>
+
+          <div data-client-profile hidden>
+            <a class="order-action" href="/clientes/">Voltar à lista de clientes</a>
+            <div class="orders-layout client-profile-layout">
+              <section class="orders-panel">
+                <div class="orders-panel-heading">
+                  <h2 data-client-title>Novo cliente</h2>
+                  <a class="order-action" data-client-new-order hidden>Novo pedido</a>
+                </div>
+                <form data-client-form>
+                  <label class="orders-field"><span>Nome do cliente</span><input name="nome" maxlength="80" required autocomplete="name" /></label>
+                  <label class="orders-field"><span>Telefone (opcional)</span><input name="telefone" type="tel" maxlength="40" autocomplete="tel" /></label>
+                  <label class="orders-field"><span>Data de nascimento (opcional)</span><input name="nascimento" type="date" autocomplete="bday" /></label>
+                  <label class="orders-field"><span>Endereço (opcional)</span>
+                    <textarea name="endereco" rows="2" maxlength="400" autocomplete="street-address" placeholder="Rua, número, complemento, bairro, cidade e CEP"></textarea></label>
+                  <label class="orders-field"><span>Moldes que já temos para este cliente</span>
+                    <textarea name="moldes" rows="3" placeholder="Escreva um molde por linha"></textarea></label>
+                  <div class="orders-form-actions"><button type="submit" class="btn btn-primary">Salvar cadastro</button></div>
+                </form>
+              </section>
+              <section class="orders-panel" data-client-history-panel hidden>
+                <h2>Histórico de pedidos</h2>
+                <p data-client-completed></p>
+                <div class="orders-list" data-client-history></div>
+              </section>
+            </div>
           </div>
         </div>
       </section>

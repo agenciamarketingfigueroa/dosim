@@ -620,3 +620,10 @@
 [data-client-form] textarea { width: 100%; padding: .75rem; font: inherit; border: 1px solid #cdbfb3; border-radius: .75rem; resize: vertical; }
 [data-client-list] { margin-top: 1rem; }
 [data-client-list] article:focus { outline: 2px solid currentColor; }
+
+.client-profile-layout { margin-top: 1rem; }
+[data-client-directory] > .orders-field { margin-top: 1rem; }
+[data-client-status]:empty { display: none; }
+.client-summary { display: flex; flex-wrap: wrap; gap: .65rem 2rem; margin: .75rem 0; }
+.client-summary dt { color: var(--muted); font-size: .82rem; }
+.client-summary dd { margin: .15rem 0 0; font-weight: 700; }

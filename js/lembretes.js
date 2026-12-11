@@ -20,8 +20,8 @@
       button.disabled = false;
       button.textContent = enabled ? "Desativar lembretes neste aparelho" : "Ativar lembretes neste aparelho";
       status.textContent = enabled
-        ? "Avisos ativos para entregas de amanhã às 9h e clientes com 10 pedidos concluídos."
-        : "Receba avisos de entregas para amanhã e de clientes que completarem 10 pedidos.";
+        ? "Avisos ativos no dia do aniversário, na véspera das entregas e quando um cliente completa 10 pedidos."
+        : "Receba avisos no aniversário dos clientes, na véspera das entregas e ao completar 10 pedidos.";
       if (Notification.permission === "denied") {
         button.hidden = true;
         status.textContent = "Notificações bloqueadas. Autorize a DoSim nos ajustes de notificações do aparelho e reabra o painel.";

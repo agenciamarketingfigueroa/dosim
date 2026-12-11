@@ -7,6 +7,8 @@ create table if not exists dosim_private.clientes (
   dez_pedidos_em timestamptz
 );
 alter table dosim_private.clientes enable row level security;
+alter table dosim_private.clientes add column if not exists nascimento date;
+alter table dosim_private.clientes add column if not exists endereco text not null default '' check (length(endereco)<=400);
 
 create or replace function public.dosim_clientes(
   ficha jsonb default null, anterior uuid default null, operacao uuid default null
@@ -14,6 +16,7 @@ create or replace function public.dosim_clientes(
 declare
   atual dosim_private.clientes%rowtype;
   moldes text[];
+  nascimento date;
 begin
   if not exists(select 1 from dosim_private.equipe e where e.usuario=auth.uid()) then raise insufficient_privilege; end if;
   if ficha is not null then
@@ -27,9 +30,19 @@ begin
     select * into atual from dosim_private.clientes where id=(ficha->>'id')::uuid for update;
     if atual.versao is distinct from operacao then
       if atual.versao is distinct from anterior then raise sqlstate 'PT409' using message='Cadastro alterado em outro aparelho'; end if;
-      insert into dosim_private.clientes(id,nome,telefone,moldes,versao)
-        values((ficha->>'id')::uuid,trim(ficha->>'nome'),trim(coalesce(ficha->>'telefone','')),moldes,operacao)
-        on conflict(id) do update set nome=excluded.nome, telefone=excluded.telefone,moldes=excluded.moldes,versao=excluded.versao;
+      nascimento := case when ficha ? 'nascimento' then nullif(ficha->>'nascimento','')::date else atual.nascimento end;
+      if nascimento > (now() at time zone 'America/Sao_Paulo')::date or not isfinite(nascimento) then
+        raise exception 'Data de nascimento inválida';
+      end if;
+      insert into dosim_private.clientes(id,nome,telefone,moldes,versao,nascimento,endereco)
+        values((ficha->>'id')::uuid,trim(ficha->>'nome'),trim(coalesce(ficha->>'telefone','')),moldes,operacao,
+          nascimento,trim(coalesce(ficha->>'endereco',atual.endereco,'')))
+        on conflict(id) do update set nome=excluded.nome, telefone=excluded.telefone,moldes=excluded.moldes,
+          versao=excluded.versao,nascimento=excluded.nascimento,endereco=excluded.endereco;
+      if atual.nascimento is distinct from nascimento then
+        delete from dosim_private.avisos_clientes v where v.cliente_id=(ficha->>'id')::uuid
+          and v.aniversario is not null and v.entregue_em is null;
+      end if;
     end if;
   end if;
   return (select coalesce(jsonb_agg(to_jsonb(c) || jsonb_build_object('concluidos',coalesce(t.total,0)) order by lower(c.nome),c.id),'[]')
@@ -77,4 +90,23 @@ $$;
 revoke all on function dosim_private.cliente_do_pedido() from public,anon,authenticated;
 create or replace trigger cliente_do_pedido after insert or update of dados on dosim_private.registros
 for each row when (new.painel='orders' and new.dados ? 'clientId') execute function dosim_private.cliente_do_pedido();
+
+create or replace function dosim_private.enfileirar_aniversarios(hora timestamptz) returns void
+language plpgsql security definer set search_path='' as $$
+declare
+  local_agora timestamp := hora at time zone 'America/Sao_Paulo';
+  hoje date := local_agora::date;
+begin
+  if local_agora::time < time '09:00' then return; end if;
+  delete from dosim_private.avisos_clientes where aniversario < hoje;
+  insert into dosim_private.avisos_clientes(cliente_id,aparelho_id,aniversario,nome_aniversariante)
+    select c.id,a.id,hoje,c.nome from dosim_private.clientes c cross join dosim_private.push_aparelhos a
+    where a.chaves_web is not null and (to_char(c.nascimento,'MM-DD')=to_char(hoje,'MM-DD')
+      or (to_char(c.nascimento,'MM-DD')='02-29' and to_char(hoje,'MM-DD')='02-28' and extract(day from hoje+1)=1))
+    on conflict do nothing;
+  if found then perform dosim_private.disparar_lembretes(); end if;
+end;
+$$;
+revoke all on function dosim_private.enfileirar_aniversarios(timestamptz) from public,anon,authenticated;
+select cron.schedule('dosim-aniversarios','*/5 * * * *','select dosim_private.enfileirar_aniversarios(now())');
 commit;

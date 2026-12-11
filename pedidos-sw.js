@@ -2,14 +2,17 @@ self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", event => {
-  const id = event.data?.json()?.cliente;
+  const aviso = event.data?.json();
+  const id = aviso?.cliente;
   const cliente = typeof id === "string" && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
-  const title = cliente ? "DoSim · 10 pedidos concluídos" : "DoSim · Pedidos para amanhã";
+  const aniversario = cliente && aviso.aniversario;
+  const title = aniversario ? "DoSim · Aniversário de cliente" : cliente ? "DoSim · 10 pedidos concluídos" : "DoSim · Pedidos para amanhã";
   event.waitUntil(self.registration.showNotification(title, {
-    body: cliente ? "Um cliente completou 10 pedidos. Toque para abrir o cadastro." :
+    body: aniversario ? "Hoje é aniversário de " + aviso.nome + ". Toque para abrir a ficha." :
+      cliente ? "Um cliente completou 10 pedidos. Toque para abrir o cadastro." :
       "Há pedidos em aberto para preparar. Toque para consultar a agenda.",
     icon: "/assets/icons/dosim-app-icon-192.png",
-    tag: cliente ? "dosim-cliente-" + cliente : "dosim-producao",
+    tag: aniversario ? "dosim-aniversario-" + cliente + "-" + aniversario : cliente ? "dosim-cliente-" + cliente : "dosim-producao",
     data: { cliente },
   }));
 });
