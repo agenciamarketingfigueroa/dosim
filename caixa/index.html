@@ -28,13 +28,13 @@
     />
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/css/pedidos.css" />
-    <link rel="stylesheet" href="/css/caixa.css?v=4" />
+    <link rel="stylesheet" href="/css/caixa.css?v=5" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=4" defer></script>
     <script src="/js/valores.js" defer></script>
     <script src="/js/painel-dados.js?v=4" defer></script>
-    <script src="/js/caixa.js?v=20261209-4" defer></script>
+    <script src="/js/caixa.js?v=20261211-1" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page cash-page">
@@ -170,6 +170,11 @@
                           <option value="">Selecione o produto</option>
                         </select>
                       </label>
+                      <label class="orders-field" data-cash-flavor-field>
+                        <span>Sabor</span>
+                        <input type="text" list="cash-flavors" maxlength="80" required placeholder="Escolha ou digite o sabor" data-cash-flavor />
+                      </label>
+                      <datalist id="cash-flavors"></datalist>
                       <label class="orders-field" data-cash-size-field hidden>
                         <span>Gramatura</span>
                         <select data-cash-size>
@@ -246,7 +251,7 @@
                 <div class="cash-list-filters">
                   <label class="orders-filter">
                     <span class="sr-only">Buscar lançamentos</span>
-                    <input type="search" placeholder="Buscar descrição" data-cash-search />
+                    <input type="search" placeholder="Buscar descrição ou sabor" data-cash-search />
                   </label>
                   <label class="orders-filter">
                     <span class="sr-only">Filtrar tipo</span>
@@ -343,7 +348,7 @@
             </div>
 
             <div class="cash-charts-grid">
-              <article class="orders-panel cash-chart-card cash-product-chart-card">
+              <article class="orders-panel cash-chart-card">
                 <div class="cash-chart-heading">
                   <div>
                     <p class="eyebrow">Preferência dos clientes</p>
@@ -353,6 +358,15 @@
                 </div>
                 <p class="orders-empty" data-cash-product-empty>Nenhum produto registrado neste período.</p>
                 <div class="cash-bar-chart" data-cash-product-chart></div>
+              </article>
+
+              <article class="orders-panel cash-chart-card">
+                <div class="cash-chart-heading">
+                  <h2>Sabores mais vendidos</h2>
+                  <span>por quantidade</span>
+                </div>
+                <p class="orders-empty" data-cash-flavor-empty>Nenhuma venda com sabor informado neste período.</p>
+                <div class="cash-bar-chart" data-cash-flavor-chart></div>
               </article>
 
               <article class="orders-panel cash-chart-card cash-trend-chart-card">

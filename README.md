@@ -167,7 +167,7 @@ O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions
 
 ## Caixa e controle de vendas
 
-A página `/caixa`, acessível pela área interna, registra vendas e saídas com data, categoria, forma de pagamento e valor. Nas vendas, também são informados o presenteável ou o sabor vendido por gramatura, o peso da embalagem (incluindo gramaturas personalizadas) e a quantidade. A aba **Dashboard** mostra vendas, despesas, resultado, ticket médio, produtos mais vendidos, evolução do faturamento e distribuição por forma de pagamento para o mês selecionado ou para todo o período. A tela também permite busca, filtros, edição e exclusão dos lançamentos.
+A página `/caixa`, acessível pela área interna, registra vendas e saídas com data, categoria, forma de pagamento e valor. Nas vendas de presenteáveis, informe o produto, o sabor e a quantidade. Nas vendas por gramatura, informe o sabor, o peso da embalagem e a quantidade de pacotes. A aba **Dashboard** mostra vendas, despesas, resultado, ticket médio, produtos e sabores mais vendidos por quantidade, evolução do faturamento e distribuição por forma de pagamento para o mês selecionado ou para todo o período. A tela também permite busca, filtros, edição e exclusão dos lançamentos.
 
 Os dois painéis gravam no PostgreSQL do Supabase. Ao abrir a tela em outro aparelho, ela consulta os dados da mesma conta. **Trazer histórico deste aparelho** incorpora os registros antigos de cada navegador e conserva a cópia local. A importação de JSON também incorpora registros. Identificadores repetidos preservam a versão do banco, e pedidos distintos que tinham o mesmo número recebem números disponíveis. Confira as quantidades e os totais após a migração.
 

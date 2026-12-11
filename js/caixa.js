@@ -56,6 +56,10 @@
     const productKindInputs = Array.from(document.querySelectorAll("[data-cash-product-kind]"));
     const productSelect = document.querySelector("[data-cash-product]");
     const productLabel = document.querySelector("[data-cash-product-label]");
+    const flavorField = document.querySelector("[data-cash-flavor-field]");
+    const flavorInput = document.querySelector("[data-cash-flavor]");
+    const flavorChart = document.querySelector("[data-cash-flavor-chart]");
+    const flavorEmpty = document.querySelector("[data-cash-flavor-empty]");
     const quantityInput = document.querySelector("[data-cash-quantity]");
     const sizeField = document.querySelector("[data-cash-size-field]");
     const sizeSelect = document.querySelector("[data-cash-size]");
@@ -114,6 +118,7 @@
       !(notesInput instanceof HTMLInputElement) ||
       !(productFields instanceof HTMLElement) ||
       !(productSelect instanceof HTMLSelectElement) ||
+      !(flavorInput instanceof HTMLInputElement) ||
       !(quantityInput instanceof HTMLInputElement) ||
       !(sizeField instanceof HTMLElement) ||
       !(sizeSelect instanceof HTMLSelectElement) ||
@@ -139,6 +144,8 @@
     let editingId = null;
     let selectedMonth = getLocalDateKey().slice(0, 7);
     let toastTimer = null;
+    const flavorOptions = document.querySelector("#cash-flavors");
+    WEIGHT_PRODUCTS.filter(name => name !== "Outro sabor").forEach(name => flavorOptions.append(new Option(name)));
 
     const getSelectedType = () => {
       const selected = typeInputs.find((input) => input instanceof HTMLInputElement && input.checked);
@@ -181,6 +188,14 @@
       if (!shouldShow) customSizeInput.value = "";
     };
 
+    const updateFlavorField = () => {
+      const show = getSelectedType() === "sale" && (getSelectedProductKind() === "presentable" || productSelect.value === "Outro sabor");
+      flavorField.hidden = !show;
+      flavorInput.disabled = !show;
+      flavorInput.required = show;
+      if (!show) flavorInput.value = "";
+    };
+
     const updateProductOptions = (preferredProduct = "") => {
       const kind = getSelectedProductKind();
       const products = kind === "weight" ? WEIGHT_PRODUCTS : PRESENTABLE_PRODUCTS;
@@ -195,6 +210,7 @@
       sizeField.hidden = kind !== "weight";
       sizeSelect.disabled = kind !== "weight";
       sizeSelect.required = kind === "weight";
+      updateFlavorField();
       updateCustomSizeField();
     };
 
@@ -235,6 +251,7 @@
         sizeSelect.value = "";
         sizeSelect.disabled = true;
         sizeSelect.required = false;
+        updateFlavorField();
         updateCustomSizeField();
         quantityInput.value = "1";
       }
@@ -323,7 +340,7 @@
         .filter((entry) => {
           if (!query) return true;
           return normalizeSearch(
-            `${entry.description} ${entry.category} ${entry.paymentMethod} ${entry.product} ${entry.notes} ${entry.order ? orderDetails(entry.order) : ""}`
+            `${entry.description} ${entry.category} ${entry.paymentMethod} ${entry.product} ${entry.flavor || ""} ${entry.notes} ${entry.order ? orderDetails(entry.order) : ""}`
           ).includes(query);
         })
         .sort((left, right) => right.date.localeCompare(left.date) || right.createdAt.localeCompare(left.createdAt));
@@ -343,7 +360,7 @@
                   <span>${entry.type === "receivable" ? "A receber" : escapeHtml(entry.paymentMethod)}</span>
                   ${
                     entry.type === "sale" && entry.product
-                      ? `<span>${escapeHtml(getProductKindLabel(entry.productKind))}: ${entry.quantity}× ${escapeHtml(entry.product)}${entry.packageSize ? ` · ${escapeHtml(entry.packageSize)}` : ""}</span>`
+                      ? `<span>${escapeHtml(getProductKindLabel(entry.productKind))}: ${entry.quantity}× ${[entry.product, entry.flavor, entry.packageSize].filter(Boolean).map(escapeHtml).join(" · ")}</span>`
                       : ""
                   }
                 </div>
@@ -412,16 +429,16 @@
       }
     };
 
-    const renderProductChart = (products) => {
-      if (!(productChart instanceof HTMLElement) || !(productEmpty instanceof HTMLElement)) return;
-      productEmpty.hidden = products.length > 0;
-      productChart.hidden = products.length === 0;
+    const renderRanking = (products, chart, empty, detail) => {
+      if (!(chart instanceof HTMLElement) || !(empty instanceof HTMLElement)) return;
+      empty.hidden = products.length > 0;
+      chart.hidden = products.length === 0;
       if (!products.length) {
-        productChart.innerHTML = "";
+        chart.innerHTML = "";
         return;
       }
       const maximum = products[0].quantity;
-      productChart.innerHTML = products
+      chart.innerHTML = products
         .map(
           (product, index) => `
             <div class="cash-bar-row">
@@ -432,7 +449,7 @@
               <div class="cash-bar-track" aria-hidden="true">
                 <span style="width:${Math.max(4, (product.quantity / maximum) * 100)}%; background:${CHART_COLORS[index % CHART_COLORS.length]}"></span>
               </div>
-              <small>${escapeHtml(getProductKindLabel(product.kind))} · ${product.kind === "order" ? "por sabor" : formatMoney(product.revenueCents) + " em vendas"}</small>
+              ${detail ? `<small>${escapeHtml(detail(product))}</small>` : ""}
             </div>
           `
         )
@@ -570,7 +587,10 @@
       const sales = getPeriodEntries().filter((entry) => entry.type === "sale");
       const products = getProductSummary(sales);
       renderInsights(sales, products);
-      renderProductChart(products);
+      renderRanking(products, productChart, productEmpty, product =>
+        getProductKindLabel(product.kind) + " · " + (product.kind === "order" ? "por sabor" : formatMoney(product.revenueCents) + " em vendas")
+      );
+      renderRanking(getFlavorSummary(sales), flavorChart, flavorEmpty);
       renderTrendChart(sales);
       renderPaymentChart(sales);
     };
@@ -590,6 +610,7 @@
       setSelectedType(entry.type);
       updateCategories(entry.category);
       updateProductFields(entry.product, entry.quantity, entry.productKind, entry.packageSize);
+      flavorInput.value = entry.flavor || "";
       dateInput.value = entry.date;
       descriptionInput.value = entry.description;
       paymentSelect.value = entry.paymentMethod;
@@ -611,6 +632,7 @@
       const amountCents = parseMoney(amountInput.value);
       const productKind = type === "sale" ? getSelectedProductKind() : "";
       const product = type === "sale" ? productSelect.value : "";
+      const flavor = flavorInput.disabled ? "" : flavorInput.value.trim();
       const customSize = Number.parseInt(customSizeInput.value, 10);
       const packageSize =
         type === "sale" && productKind === "weight"
@@ -627,6 +649,7 @@
         amountCents <= 0 ||
         (type === "sale" &&
           (!availableProducts.includes(product) ||
+            (!flavorInput.disabled && !flavor) ||
             (productKind === "weight" && !isValidPackageSize(packageSize)) ||
             !Number.isInteger(quantity) ||
             quantity < 1 ||
@@ -634,7 +657,7 @@
       ) {
         setFormError(
           type === "sale"
-            ? "Preencha a data, a descrição, o produto, a gramatura quando necessária, a quantidade e o valor."
+            ? "Preencha a data, a descrição, o produto, o sabor, a gramatura quando necessária, a quantidade e o valor."
             : "Preencha a data, a descrição e um valor maior que zero."
         );
         return;
@@ -642,7 +665,8 @@
 
       const now = new Date().toISOString();
       const entry = {
-        ...(editingEntry || { id: crypto.randomUUID(), createdAt: now }),
+        id: editingEntry?.id ?? crypto.randomUUID(), createdAt: editingEntry?.createdAt ?? now,
+        ...(flavor ? { flavor } : {}),
         type, date: dateInput.value, description, category: categorySelect.value,
         paymentMethod: paymentSelect.value, amountCents, productKind, product,
         packageSize, quantity, notes: notesInput.value.trim(), updatedAt: now,
@@ -720,11 +744,13 @@
     });
     productKindInputs.forEach((input) => {
       input.addEventListener("change", () => {
+        flavorInput.value = "";
         updateProductOptions();
         sizeSelect.value = "";
         setFormError();
       });
     });
+    productSelect.addEventListener("change", updateFlavorField);
     sizeSelect.addEventListener("change", () => {
       updateCustomSizeField();
       if (!customSizeField.hidden) customSizeInput.focus();
@@ -899,6 +925,30 @@
       .trim();
   }
 
+  function getFlavorSummary(sales) {
+    const flavors = new Map();
+    function add(flavor, quantity) {
+      if (!flavor) return;
+      let name = flavor.trim();
+      let key = normalizeSearch(name);
+      if (!key || key === "outro sabor") return;
+      if (key === "cappuccino") key = "capuccino";
+      if (["queijo congelado", "queijo (faca voce mesmo)"].includes(key)) key = "queijo para assar";
+      name = WEIGHT_PRODUCTS.find(product => normalizeSearch(product) === key) || name;
+      const total = flavors.get(key) || { name, quantity: 0 };
+      total.quantity += quantity;
+      flavors.set(key, total);
+    }
+    for (const entry of sales) {
+      if (entry.order) {
+        entry.order.items.forEach(item => add(item.flavor, item.quantity));
+      } else {
+        add(entry.flavor || (entry.productKind === "weight" && entry.product), entry.quantity);
+      }
+    }
+    return Array.from(flavors.values()).sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, "pt-BR"));
+  }
+
   function capitalize(value) {
     return value ? `${value.charAt(0).toLocaleUpperCase("pt-BR")}${value.slice(1)}` : value;
   }
@@ -984,6 +1034,7 @@
         !CATEGORIES[entry.type === "receivable" ? "sale" : entry.type].includes(entry.category) ||
         typeof entry.paymentMethod !== "string" ||
         (entry.type === "receivable" ? entry.paymentMethod !== "" : !PAYMENT_METHODS.includes(entry.paymentMethod)) ||
+        (entry.flavor !== undefined && (typeof entry.flavor !== "string" || !entry.flavor.trim() || entry.flavor.length > 80)) ||
         !Number.isSafeInteger(entry.amountCents) ||
         entry.amountCents <= 0 ||
         typeof entry.notes !== "string" ||
@@ -995,6 +1046,7 @@
       return {
         id: entry.id.slice(0, 100),
         ...(entry.order ? { order: entry.order } : {}),
+        ...(entry.type === "sale" && !entry.order && entry.flavor ? { flavor: entry.flavor } : {}),
         type: entry.type,
         date: entry.date,
         description: entry.description.trim().slice(0, 100),

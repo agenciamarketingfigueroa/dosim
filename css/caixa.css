@@ -319,7 +319,7 @@
 
 .cash-product-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.34fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(5rem, 0.55fr);
   gap: 0.7rem;
 }
 
@@ -516,10 +516,6 @@
 
 .cash-chart-card {
   min-width: 0;
-}
-
-.cash-product-chart-card {
-  grid-row: span 2;
 }
 
 .cash-chart-heading {
@@ -795,9 +791,6 @@
     grid-template-columns: 1fr;
   }
 
-  .cash-product-chart-card {
-    grid-row: auto;
-  }
 }
 
 @media (max-width: 700px) {
