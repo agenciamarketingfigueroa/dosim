@@ -30,6 +30,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (lote) {
       form.elements.biscoitos.value = lote.biscoitos ?? "";
       form.elements.perdas.value = lote.perdas ?? 0;
+      form.elements.corte_parcial.checked = Boolean(lote.corte_parcial);
+      form.elements.observacao.value = lote.observacao || "";
       form.elements.sabor.value = lote.sabor || "";
       if (!lote.sabor) form.elements.gramas.value = "";
     }
@@ -44,7 +46,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const lote of lotes) {
       const perdas = lote.perdas ?? 0;
       const aguardaCorte = lote.biscoitos == null;
-      if (!aguardaCorte) {
+      if (!aguardaCorte && !lote.corte_parcial) {
         massasCortadas += lote.massas;
         biscoitos += lote.biscoitos;
         perdasAposCorte += perdas;
@@ -79,19 +81,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         linha.insertCell().textContent = valor;
       }
       const corte = linha.insertCell();
-      if (aguardaCorte) {
+      if (aguardaCorte || lote.corte_parcial) {
         const informar = document.createElement("button");
         informar.type = "button";
         informar.className = "order-action";
-        informar.textContent = "Informar quantidade";
-        informar.setAttribute("aria-label", "Informar quantidade cortada do lote " + codigo(lote));
+        informar.textContent = lote.corte_parcial ? "Atualizar corte" : "Informar quantidade";
+        informar.setAttribute("aria-label", informar.textContent + " do lote " + codigo(lote));
         informar.onclick = () => abrirEdicao(form.elements.biscoitos);
-        corte.append("Aguardando corte", document.createElement("br"), informar);
+        const quantidade = aguardaCorte ? "" : numero.format(lote.biscoitos) + " · ";
+        corte.append(lote.corte_parcial ? quantidade + "Corte parcial" : "Aguardando corte", document.createElement("br"), informar);
       } else {
         corte.textContent = numero.format(lote.biscoitos);
       }
       linha.insertCell().textContent = numero.format(perdas);
       totalPerdas += perdas;
+      if (lote.observacao) {
+        const nota = corpo.insertRow().insertCell();
+        nota.colSpan = 7;
+        nota.textContent = "Observação do lote " + codigo(lote) + " — " + lote.observacao;
+      }
     }
     if (!lotes.length) {
       const vazio = corpo.insertRow().insertCell();
@@ -133,6 +141,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const valores = {
       lote: id, data_producao: form.elements.data_producao.value, sabor, massas, gramas,
       biscoitos: form.elements.biscoitos.value === "" ? null : form.elements.biscoitos.valueAsNumber,
+      corte_parcial: form.elements.corte_parcial.checked, observacao: form.elements.observacao.value.trim(),
       perdas: form.elements.perdas.valueAsNumber, anterior: edicao?.versao || null
     };
     const assinatura = JSON.stringify(valores);
