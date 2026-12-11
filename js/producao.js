@@ -39,7 +39,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderizar(lotes) {
     corpo.replaceChildren();
-    let massasCortadas = 0, biscoitos = 0, peso = 0, massasPesadas = 0, totalPerdas = 0;
+    let massasCortadas = 0, biscoitos = 0, pesoTotal = 0, massasPesadas = 0, totalPerdas = 0;
     let perdasAposCorte = 0;
     for (const lote of lotes) {
       const perdas = lote.perdas ?? 0;
@@ -50,7 +50,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         perdasAposCorte += perdas;
       }
       if (lote.sabor) {
-        peso += lote.gramas * lote.massas;
+        pesoTotal += lote.gramas;
         massasPesadas += lote.massas;
       }
       const linha = corpo.insertRow();
@@ -74,7 +74,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       dia.dateTime = lote.data_producao;
       dia.textContent = lote.data_producao.split("-").reverse().join("/");
       linha.insertCell().append(dia);
-      for (const valor of [lote.sabor || "A definir", numero.format(lote.massas), lote.sabor ? numero.format(lote.gramas) + " g" : "A definir"]) {
+      const gramaturaPorMassa = lote.sabor ? numero.format(lote.gramas / lote.massas) + " g" : "A definir";
+      for (const valor of [lote.sabor || "A definir", numero.format(lote.massas), gramaturaPorMassa]) {
         linha.insertCell().textContent = valor;
       }
       const corte = linha.insertCell();
@@ -97,7 +98,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       vazio.colSpan = 7;
       vazio.textContent = "Nenhum lote registrado.";
     }
-    document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(peso / massasPesadas) + " g por massa" : "—";
+    document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(pesoTotal / massasPesadas) + " g por massa" : "—";
     document.querySelector("#media-rendimento").textContent = massasCortadas ? numero.format(biscoitos / massasCortadas) + " biscoitos por massa" : "—";
     document.querySelector("#media-perdas").textContent = massasCortadas ? numero.format(perdasAposCorte / massasCortadas) + " un. por massa" : "—";
     document.querySelector("#total-perdas").textContent = numero.format(totalPerdas);
