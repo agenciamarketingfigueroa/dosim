@@ -59,6 +59,7 @@
     custom.onchange = updateMold;
     moldSelect.onchange = updateMold;
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
+    const occasionInput = document.querySelector("[data-orders-occasion]");
     const amountInput = document.querySelector("[data-orders-amount]");
     const packaging = document.querySelector("[data-orders-packaging]");
     const details = document.querySelector("[data-orders-packaging-details]");
@@ -243,6 +244,7 @@
                 <time class="order-card-date" datetime="${escapeHtml(order.deliveryDate)}">${escapeHtml(formatDate(order.deliveryDate))}</time>
               </div>
               <h3>${escapeHtml(order.customer)}</h3>
+              ${order.occasion ? `<p>Ocasião ou tema · ${escapeHtml(order.occasion)}</p>` : ""}
               <p>${order.amountCents ? `<strong>${formatMoney(order.amountCents)}</strong> · ${order.payment ? "Recebido" : "A receber"} · <a href="/caixa/?pedido=${encodeURIComponent(order.id)}">Ver no caixa</a>` : "Valor a definir"}</p>
               <p>${order.customMold ? "Personalizado · Forminha: " + escapeHtml(order.customMold) : "Sem personalização"}</p>
               <p class="order-packaging">Embalagem: ${escapeHtml(order.packaging || "A definir")}${order.packaging === "Outro formato" && order.packagingDetails ? " · " + escapeHtml(order.packagingDetails) : ""}</p>
@@ -282,6 +284,7 @@
       details.value = order.packagingDetails || "";
       updatePackaging();
       deliveryDateInput.value = order.deliveryDate;
+      occasionInput.value = order.occasion || "";
       FLAVORS.forEach((flavor, index) => {
         const checkbox = flavorsContainer.querySelector(`[data-flavor-check="${index}"]`);
         const quantity = flavorsContainer.querySelector(`[data-flavor-qty="${index}"]`);
@@ -339,6 +342,9 @@
         customer, deliveryDate, items, amountCents, packaging: packaging.value, updatedAt: now,
       };
       order.clientId = clientSelect.value || crypto.randomUUID();
+      const occasion = occasionInput.value.trim();
+      if (occasion) order.occasion = occasion;
+      else delete order.occasion;
       if (custom.checked) {
         order.customMold = molde;
         order.saveMold = Boolean(moldSelect.value || ownMold.checked);
@@ -529,6 +535,7 @@
         throw new Error("Recebimento inválido");
       }
       if (order.packaging !== undefined && !PACKAGING.includes(order.packaging)) throw new Error("Embalagem inválida");
+      if (order.occasion !== undefined && (typeof order.occasion !== "string" || order.occasion.length > 120)) throw new Error("Ocasião ou tema inválido");
       if (order.packagingDetails !== undefined && (typeof order.packagingDetails !== "string" || order.packagingDetails.length > 100)) throw new Error("Descrição de embalagem inválida");
       const items = order.items.map((item) => {
         if (!item || typeof item.flavor !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1) {
@@ -543,6 +550,7 @@
         id: order.id,
         number: order.number,
         customer: order.customer.slice(0, 80),
+        ...(order.occasion !== undefined ? { occasion: order.occasion } : {}),
         ...(order.clientId ? { clientId: order.clientId } : {}),
         ...(order.customMold ? { customMold: order.customMold, saveMold: order.saveMold === true } : {}),
         ...(order.payment ? { payment: { date: order.payment.date, method: order.payment.method } } : {}),

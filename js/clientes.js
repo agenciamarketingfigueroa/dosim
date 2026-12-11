@@ -106,8 +106,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const codigo = "DS-" + String(pedido.number).padStart(4, "0");
       card.append(link(codigo, "/pedidos/?pedido=" + encodeURIComponent(pedido.id)),
         elemento("p", (registro === null ? "Data do pedido indisponível" : "Pedido em " + data.format(registro)) +
-          " · Entrega em " + pedido.deliveryDate.split("-").reverse().join("/")),
-        elemento("p", pedido.items.map(item => item.quantity + "× " + item.flavor).join(" · ")),
+          " · Entrega em " + pedido.deliveryDate.split("-").reverse().join("/")));
+      if (pedido.occasion) card.append(elemento("p", "Ocasião ou tema · " + pedido.occasion));
+      card.append(elemento("p", pedido.items.map(item => item.quantity + "× " + item.flavor).join(" · ")),
         elemento("strong", pedido.completed ? "Concluído" : "Em aberto"));
       historyList.append(card);
     }
