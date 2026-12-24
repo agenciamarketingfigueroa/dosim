@@ -11,8 +11,10 @@ create table if not exists dosim_private.producao (
 );
 alter table dosim_private.producao enable row level security;
 alter table dosim_private.producao alter column biscoitos drop not null;
-alter table dosim_private.producao add column if not exists perdas integer not null default 0 check (perdas between 0 and 9999999);
+alter table dosim_private.producao add column if not exists perdas integer check (perdas between 0 and 9999999);
+alter table dosim_private.producao alter column perdas drop not null, alter column perdas drop default;
 alter table dosim_private.producao add column if not exists corte_parcial boolean not null default false;
+alter table dosim_private.producao add column if not exists fora_das_medias boolean not null default false;
 alter table dosim_private.producao add column if not exists observacao text not null default '' check (length(observacao) <= 600);
 
 alter table dosim_private.producao add column if not exists sabor text check (length(trim(sabor)) between 1 and 80);
@@ -24,11 +26,13 @@ drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean);
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
   biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null,
   data_producao date default null, perdas integer default null, corte_parcial boolean default null,
-  observacao text default null
+  observacao text default null, fora_das_medias boolean default null, perdas_pendentes boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
@@ -38,7 +42,6 @@ begin
   end if;
   if lote is not null then
     if operacao is null then raise exception 'Operação de gravação ausente'; end if;
-    if nullif(trim(sabor), '') is null then raise exception 'Informe o sabor'; end if;
     -- A mesma transação reserva o número e salva o lote, inclusive em dois aparelhos.
     perform pg_advisory_xact_lock(hashtextextended('dosim-diario-producao', 0));
     select * into atual from dosim_private.producao p where p.id = lote;
@@ -46,14 +49,20 @@ begin
       if atual.versao is distinct from anterior then
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
-      if atual.id is null then
+      if fora_das_medias is not null then
+        if atual.id is null then raise exception 'Lote não encontrado'; end if;
+        update dosim_private.producao p set fora_das_medias = $12, versao = operacao where p.id = lote;
+      elsif nullif(trim(sabor), '') is null then
+        raise exception 'Informe o sabor';
+      elsif atual.id is null then
         insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao, sabor, data_producao, perdas, corte_parcial, observacao)
           select lote, coalesce(max(p.numero), 0) + 1, $2, $3, $4, operacao, trim($7),
-            coalesce($8, (now() at time zone 'America/Sao_Paulo')::date), coalesce($9, 0), coalesce($10, false),
+            coalesce($8, (now() at time zone 'America/Sao_Paulo')::date), $9, coalesce($10, false),
             coalesce(trim($11), '') from dosim_private.producao p;
       else
         update dosim_private.producao p set massas = $2, gramas = $3, biscoitos = $4, versao = operacao, sabor = trim($7),
-          data_producao = coalesce($8, p.data_producao), perdas = coalesce($9, p.perdas),
+          data_producao = coalesce($8, p.data_producao),
+          perdas = case when perdas_pendentes then null else coalesce($9, p.perdas) end,
           corte_parcial = coalesce($10, p.corte_parcial), observacao = coalesce(trim($11), p.observacao)
           where p.id = lote;
       end if;
@@ -63,6 +72,6 @@ begin
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean) to authenticated;
 commit;

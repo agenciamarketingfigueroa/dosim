@@ -32,7 +32,7 @@
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=7" defer></script>
     <link rel="stylesheet" href="/css/producao.css?v=4" />
-    <script src="/js/producao.js?v=8" defer></script>
+    <script src="/js/producao.js?v=10" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -68,11 +68,11 @@
                   <input name="gramas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 851" /></label>
                 <label class="orders-field"><span>Biscoitos cortados (opcional)</span>
                   <input name="biscoitos" type="number" inputmode="numeric" min="0" max="9999999" step="1" placeholder="Total cortado até agora" /></label>
-                <label class="orders-field"><span>Perdas (unidades)</span>
-                  <input name="perdas" type="number" inputmode="numeric" min="0" max="9999999" step="1" value="0" required /></label>
+                <label class="orders-field"><span>Perdas em unidades (opcional)</span>
+                  <input name="perdas" type="number" inputmode="numeric" min="0" max="9999999" step="1" placeholder="Se não houve perdas, informe 0" /></label>
               </div>
               <label><input name="corte_parcial" type="checkbox" /> Corte parcial (ainda há massa para cortar)</label>
-              <p>Quando terminar a massa, informe o total de biscoitos e desmarque “Corte parcial”. O lote passará a contar na média de rendimento.</p>
+              <p>Quando terminar a massa, informe o total de biscoitos e desmarque “Corte parcial”.</p>
               <label class="orders-field"><span>Observação do lote (opcional)</span>
                 <textarea name="observacao" rows="2" maxlength="600"></textarea></label>
               <div class="orders-form-actions">
@@ -86,6 +86,7 @@
 
           <section class="orders-panel producao-historico">
             <h2 id="lotes-titulo">Lotes de produção</h2>
+            <p>As médias consideram os lotes com corte finalizado e perdas informadas. Você também pode retirar um lote manualmente.</p>
             <div class="producao-tabela">
               <table aria-labelledby="lotes-titulo">
                 <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos cortados</th><th scope="col">Perdas (unidades)</th></tr></thead>
@@ -95,7 +96,7 @@
                     <th scope="row" colspan="4">Média geral</th>
                     <td id="media-gramas">—</td>
                     <td id="media-rendimento">—</td>
-                    <td><span id="media-perdas">—</span> <small>(<span id="total-perdas">0</span> no total)</small></td>
+                    <td><span id="media-perdas">—</span> <small>(<span id="total-perdas">0</span> em todos os lotes)</small></td>
                   </tr>
                 </tfoot>
               </table>

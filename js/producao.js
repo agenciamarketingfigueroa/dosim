@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (lote) {
       form.elements.biscoitos.value = lote.biscoitos ?? "";
-      form.elements.perdas.value = lote.perdas ?? 0;
+      form.elements.perdas.value = lote.perdas ?? "";
       form.elements.corte_parcial.checked = Boolean(lote.corte_parcial);
       form.elements.observacao.value = lote.observacao || "";
       form.elements.sabor.value = lote.sabor || "";
@@ -39,21 +39,54 @@ document.addEventListener("DOMContentLoaded", async () => {
     cancelar.hidden = !lote;
   }
 
+  function botaoMedias(lote, incompleto) {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "order-action";
+    botao.textContent = lote.fora_das_medias ? "Incluir nas médias" : "Retirar das médias";
+    if (incompleto) botao.textContent = lote.fora_das_medias ? "Incluir ao completar" : "Manter fora ao completar";
+    botao.setAttribute("aria-label", botao.textContent + " · lote " + codigo(lote));
+    let operacao;
+    botao.onclick = async () => {
+      if (ocupado) return;
+      operacao ??= crypto.randomUUID();
+      ocupado = form.inert = true;
+      status.textContent = "Atualizando lote " + codigo(lote) + "…";
+      try {
+        const lotes = await auth.producao({
+          lote: lote.id, anterior: lote.versao, operacao, fora_das_medias: !lote.fora_das_medias
+        });
+        const atualizado = lotes.find(item => item.id === lote.id);
+        if (edicao?.id === lote.id) edicao = atualizado;
+        renderizar(lotes);
+        document.getElementById(botao.id).focus();
+        let resultado = atualizado.fora_das_medias ? " retirado das médias." : " incluído nas médias.";
+        if (incompleto && !atualizado.fora_das_medias) resultado = " entrará nas médias ao ser completado.";
+        status.textContent = "Lote " + codigo(lote) + resultado;
+      } catch (erro) {
+        status.textContent = erro.message;
+        if (erro.status === 409) recarregar.hidden = false;
+      } finally { ocupado = form.inert = false; }
+    };
+    botao.id = "medias-" + lote.id;
+    return botao;
+  }
+
   function renderizar(lotes) {
     corpo.replaceChildren();
     let massasCortadas = 0, biscoitos = 0, pesoTotal = 0, massasPesadas = 0, totalPerdas = 0;
     let perdasAposCorte = 0;
     for (const lote of lotes) {
-      const perdas = lote.perdas ?? 0;
       const aguardaCorte = lote.biscoitos == null;
-      if (!aguardaCorte && !lote.corte_parcial) {
+      const incompleto = aguardaCorte || lote.corte_parcial || lote.perdas == null;
+      if (!lote.fora_das_medias && !incompleto) {
         massasCortadas += lote.massas;
         biscoitos += lote.biscoitos;
-        perdasAposCorte += perdas;
-      }
-      if (lote.sabor) {
-        pesoTotal += lote.gramas;
-        massasPesadas += lote.massas;
+        perdasAposCorte += lote.perdas;
+        if (lote.sabor) {
+          pesoTotal += lote.gramas;
+          massasPesadas += lote.massas;
+        }
       }
       const linha = corpo.insertRow();
       const identificacao = document.createElement("th");
@@ -71,6 +104,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       editar.onclick = () => abrirEdicao(form.elements.massas);
       identificacao.append(editar);
+      if (incompleto) identificacao.append(" · Incompleto, fora das médias");
+      else if (lote.fora_das_medias) identificacao.append(" · Fora das médias");
+      identificacao.append(document.createElement("br"), botaoMedias(lote, incompleto));
       linha.append(identificacao);
       const dia = document.createElement("time");
       dia.dateTime = lote.data_producao;
@@ -93,8 +129,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         corte.textContent = numero.format(lote.biscoitos);
       }
-      linha.insertCell().textContent = numero.format(perdas);
-      totalPerdas += perdas;
+      linha.insertCell().textContent = lote.perdas == null ? "A informar" : numero.format(lote.perdas);
+      totalPerdas += lote.perdas ?? 0;
       if (lote.observacao) {
         const nota = corpo.insertRow().insertCell();
         nota.colSpan = 7;
@@ -142,7 +178,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       lote: id, data_producao: form.elements.data_producao.value, sabor, massas, gramas,
       biscoitos: form.elements.biscoitos.value === "" ? null : form.elements.biscoitos.valueAsNumber,
       corte_parcial: form.elements.corte_parcial.checked, observacao: form.elements.observacao.value.trim(),
-      perdas: form.elements.perdas.valueAsNumber, anterior: edicao?.versao || null
+      perdas: form.elements.perdas.value === "" ? null : form.elements.perdas.valueAsNumber,
+      perdas_pendentes: form.elements.perdas.value === "", anterior: edicao?.versao || null
     };
     const assinatura = JSON.stringify(valores);
     if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
