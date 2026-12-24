@@ -5,6 +5,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
   const form = document.querySelector("#lote-form");
+  const painel = document.querySelector("#painel-lote");
+  const novo = document.querySelector("#novo-lote");
+  const modelo = document.querySelector("#modelo-lote");
   const titulo = document.querySelector("#lote-titulo");
   const status = document.querySelector("#producao-status");
   const cancelar = document.querySelector("#cancelar-lote");
@@ -36,7 +39,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!lote.sabor) form.elements.gramas.value = "";
     }
     titulo.textContent = lote ? "Editar lote " + codigo(lote) : "Registrar lote";
-    cancelar.hidden = !lote;
+  }
+
+  function abrirFormulario(lote, campo) {
+    if (ocupado) return;
+    preparar(lote);
+    painel.hidden = false;
+    novo.disabled = true;
+    novo.setAttribute("aria-expanded", "true");
+    status.textContent = "";
+    campo.focus();
+  }
+
+  function fecharFormulario(idLote) {
+    painel.hidden = true;
+    novo.disabled = false;
+    novo.setAttribute("aria-expanded", "false");
+    preparar();
+    (document.getElementById("acoes-" + idLote) || novo).focus();
   }
 
   function botaoDeSituacao(lote, campo, rotulo, resultado) {
@@ -58,7 +78,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const atualizado = lotes.find(item => item.id === lote.id);
         if (edicao?.id === lote.id) edicao = atualizado;
         renderizar(lotes);
-        document.getElementById(botao.id)?.focus();
+        document.getElementById("acoes-" + lote.id)?.focus();
         status.textContent = "Lote " + codigo(lote) + resultado;
       } catch (erro) {
         status.textContent = erro.message;
@@ -95,73 +115,77 @@ document.addEventListener("DOMContentLoaded", async () => {
           massasPesadas += lote.massas;
         }
       }
-      const linha = corpo.insertRow();
-      const identificacao = document.createElement("th");
-      identificacao.scope = "row";
+      totalPerdas += lote.perdas ?? 0;
+      const linha = modelo.content.firstElementChild.cloneNode(true);
+      linha.querySelector("h3").textContent = lote.sabor || "Sabor a definir";
+      linha.querySelector(".lote-codigo").textContent = codigo(lote);
+      const dia = linha.querySelector("time");
+      dia.dateTime = lote.data_producao;
+      dia.textContent = lote.data_producao.split("-").reverse().join("/");
+      linha.querySelector(".lote-massas").textContent = numero.format(lote.massas);
+      linha.querySelector(".lote-peso").textContent = lote.sabor ? numero.format(lote.gramas / lote.massas) + " g" : "A definir";
+      const ausente = lote.dados_perdidos ? "Sem registro" : "A informar";
+      linha.querySelector(".lote-corte").textContent = aguardaCorte ? ausente : numero.format(lote.biscoitos);
+      linha.querySelector(".lote-perdas").textContent = lote.perdas == null ? ausente : numero.format(lote.perdas);
+      if (lote.corte_parcial && !aguardaCorte) linha.querySelector(".lote-corte").append(" (parcial)");
+
+      const situacao = linha.querySelector(".lote-situacao");
+      if (lote.dados_perdidos || lote.fora_das_medias) {
+        situacao.textContent = lote.dados_perdidos ? "Dados perdidos" : "Fora das médias";
+        situacao.dataset.tipo = "inativo";
+      } else if (incompleto) {
+        situacao.textContent = lote.corte_parcial ? "Corte parcial" : "Incompleto";
+        situacao.dataset.tipo = "pendente";
+      } else {
+        situacao.textContent = "Nas médias";
+      }
+
+      const acoes = linha.querySelector(".lote-acoes");
+      const menu = linha.querySelector(".lote-menu");
+      acoes.id = "opcoes-" + lote.id;
+      menu.id = "acoes-" + lote.id;
+      menu.setAttribute("aria-label", "Ações do lote " + codigo(lote));
+      menu.setAttribute("aria-controls", acoes.id);
+      menu.onclick = () => {
+        acoes.hidden = !acoes.hidden;
+        menu.setAttribute("aria-expanded", String(!acoes.hidden));
+      };
       const editar = document.createElement("button");
       editar.type = "button";
-      editar.className = "order-action";
-      editar.textContent = codigo(lote);
-      editar.setAttribute("aria-label", "Editar lote " + codigo(lote));
-      const abrirEdicao = campo => {
-        if (ocupado) return;
-        preparar(lote);
-        status.textContent = "";
-        campo.focus();
-      };
-      editar.onclick = () => abrirEdicao(form.elements.massas);
-      identificacao.append(editar);
-      if (lote.dados_perdidos) identificacao.append(" · Dados perdidos, fora das médias");
-      else if (incompleto) identificacao.append(" · Incompleto, fora das médias");
-      else if (lote.fora_das_medias) identificacao.append(" · Fora das médias");
-      if (!lote.dados_perdidos) identificacao.append(document.createElement("br"), botaoMedias(lote, incompleto));
+      editar.textContent = "Editar lote";
+      editar.onclick = () => abrirFormulario(lote, form.elements.massas);
+      acoes.append(editar);
+      if (!lote.dados_perdidos) {
+        if (aguardaCorte || lote.corte_parcial) {
+          const informar = document.createElement("button");
+          informar.type = "button";
+          informar.textContent = lote.corte_parcial ? "Atualizar corte" : "Informar quantidade";
+          informar.onclick = () => abrirFormulario(lote, form.elements.biscoitos);
+          acoes.append(informar);
+        }
+        acoes.append(botaoMedias(lote, incompleto));
+      }
       if (incompleto || lote.dados_perdidos) {
         const rotulo = lote.dados_perdidos ? "Desfazer marcação" : "Marcar dados como perdidos";
         const resultado = lote.dados_perdidos ? " reaberto." : " marcado com dados perdidos.";
-        identificacao.append(document.createElement("br"), botaoDeSituacao(lote, "dados_perdidos", rotulo, resultado));
+        acoes.append(botaoDeSituacao(lote, "dados_perdidos", rotulo, resultado));
       }
-      linha.append(identificacao);
-      const dia = document.createElement("time");
-      dia.dateTime = lote.data_producao;
-      dia.textContent = lote.data_producao.split("-").reverse().join("/");
-      linha.insertCell().append(dia);
-      const gramaturaPorMassa = lote.sabor ? numero.format(lote.gramas / lote.massas) + " g" : "A definir";
-      for (const valor of [lote.sabor || "A definir", numero.format(lote.massas), gramaturaPorMassa]) {
-        linha.insertCell().textContent = valor;
-      }
-      const corte = linha.insertCell();
-      if (lote.dados_perdidos) {
-        corte.textContent = aguardaCorte ? "Sem registro" : numero.format(lote.biscoitos) + (lote.corte_parcial ? " · Corte parcial" : "");
-      } else if (aguardaCorte || lote.corte_parcial) {
-        const informar = document.createElement("button");
-        informar.type = "button";
-        informar.className = "order-action";
-        informar.textContent = lote.corte_parcial ? "Atualizar corte" : "Informar quantidade";
-        informar.setAttribute("aria-label", informar.textContent + " do lote " + codigo(lote));
-        informar.onclick = () => abrirEdicao(form.elements.biscoitos);
-        const quantidade = aguardaCorte ? "" : numero.format(lote.biscoitos) + " · ";
-        corte.append(lote.corte_parcial ? quantidade + "Corte parcial" : "Aguardando corte", document.createElement("br"), informar);
-      } else {
-        corte.textContent = numero.format(lote.biscoitos);
-      }
-      const perdas = linha.insertCell();
-      if (lote.perdas != null) perdas.textContent = numero.format(lote.perdas);
-      else perdas.textContent = lote.dados_perdidos ? "Sem registro" : "A informar";
-      totalPerdas += lote.perdas ?? 0;
       if (lote.observacao) {
-        const nota = corpo.insertRow().insertCell();
-        nota.colSpan = 7;
-        nota.textContent = "Observação do lote " + codigo(lote) + " — " + lote.observacao;
+        const nota = linha.querySelector(".lote-nota");
+        nota.textContent = "Observação · " + lote.observacao;
+        nota.hidden = false;
       }
+      corpo.append(linha);
     }
     if (!lotes.length) {
-      const vazio = corpo.insertRow().insertCell();
-      vazio.colSpan = 7;
+      const vazio = document.createElement("li");
+      vazio.className = "diario-vazio";
       vazio.textContent = "Nenhum lote registrado.";
+      corpo.append(vazio);
     }
-    document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(pesoTotal / massasPesadas) + " g por massa" : "—";
-    document.querySelector("#media-rendimento").textContent = massasCortadas ? numero.format(biscoitos / massasCortadas) + " biscoitos por massa" : "—";
-    document.querySelector("#media-perdas").textContent = massasCortadas ? numero.format(perdasAposCorte / massasCortadas) + " un. por massa" : "—";
+    document.querySelector("#media-gramas").textContent = massasPesadas ? numero.format(pesoTotal / massasPesadas) : "—";
+    document.querySelector("#media-rendimento").textContent = massasCortadas ? numero.format(biscoitos / massasCortadas) : "—";
+    document.querySelector("#media-perdas").textContent = massasCortadas ? numero.format(perdasAposCorte / massasCortadas) : "—";
     document.querySelector("#total-perdas").textContent = numero.format(totalPerdas);
   }
 
@@ -176,7 +200,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     return valor;
   }
   form.oninput = event => event.target.setCustomValidity("");
-  cancelar.onclick = () => { preparar(); status.textContent = ""; };
+  novo.onclick = () => abrirFormulario(null, form.elements.data_producao);
+  cancelar.onclick = () => { fecharFormulario(edicao?.id); status.textContent = ""; };
   recarregar.onclick = () => location.reload();
   form.onsubmit = async event => {
     event.preventDefault();
@@ -206,7 +231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const lotes = await auth.producao({ ...valores, operacao: tentativa.operacao });
       renderizar(lotes);
       status.textContent = "Lote " + codigo(lotes.find(lote => lote.id === id)) + " salvo.";
-      preparar();
+      fecharFormulario(id);
     } catch (erro) {
       status.textContent = erro.message;
       if (erro.status === 409) recarregar.hidden = false;
@@ -217,7 +242,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   status.textContent = "Carregando diário…";
   try {
     renderizar(await auth.producao());
-    salvar.disabled = false;
+    salvar.disabled = novo.disabled = false;
     status.textContent = "";
   } catch (erro) {
     status.textContent = erro.message;

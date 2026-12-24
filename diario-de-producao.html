@@ -31,9 +31,9 @@
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=7" defer></script>
-    <link rel="stylesheet" href="/css/producao.css?v=4" />
-    <script src="/js/producao.js?v=11" defer></script>
-      <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+    <script src="/js/producao.js?v=12" defer></script>
+    <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+    <link rel="stylesheet" href="/css/producao.css?v=5" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -44,12 +44,15 @@
     <main id="conteudo" class="orders-main">
       <section class="orders-dashboard" data-diario hidden>
         <div class="container orders-shell">
-          <div class="orders-topbar">
-            <div><p class="eyebrow">Área interna</p><h1 class="section-title">Diário de produção</h1></div>
-            <a class="btn btn-secondary btn-sm" href="/area-interna/">Área interna</a>
-          </div>
+          <header class="diario-cabecalho">
+            <a class="diario-voltar" href="/area-interna/"><span aria-hidden="true">←</span> Área interna</a>
+            <div class="diario-titulo">
+              <h1 class="section-title">Diário de produção</h1>
+              <button class="btn btn-primary" type="button" id="novo-lote" aria-controls="painel-lote" aria-expanded="false" disabled><span aria-hidden="true">＋</span> Registrar lote</button>
+            </div>
+          </header>
 
-          <section class="orders-panel">
+          <section class="diario-painel" id="painel-lote" aria-labelledby="lote-titulo" hidden>
             <h2 id="lote-titulo">Registrar lote</h2>
             <form id="lote-form">
               <div class="producao-campos">
@@ -71,37 +74,51 @@
                 <label class="orders-field"><span>Perdas em unidades (opcional)</span>
                   <input name="perdas" type="number" inputmode="numeric" min="0" max="9999999" step="1" placeholder="Se não houve perdas, informe 0" /></label>
               </div>
-              <label><input name="corte_parcial" type="checkbox" /> Corte parcial (ainda há massa para cortar)</label>
-              <p>Quando terminar a massa, informe o total de biscoitos e desmarque “Corte parcial”.</p>
+              <label class="diario-parcial"><input name="corte_parcial" type="checkbox" /> Ainda há massa para cortar (corte parcial)</label>
               <label class="orders-field"><span>Observação do lote (opcional)</span>
                 <textarea name="observacao" rows="2" maxlength="600"></textarea></label>
               <div class="orders-form-actions">
                 <button class="btn btn-primary" type="submit" disabled>Salvar lote</button>
-                <button class="btn btn-secondary" type="button" id="cancelar-lote" hidden>Cancelar edição</button>
+                <button class="btn btn-secondary" type="button" id="cancelar-lote">Cancelar</button>
               </div>
             </form>
-            <p role="status" id="producao-status"></p>
-            <button type="button" class="order-action" id="recarregar-lotes" hidden>Recarregar diário</button>
           </section>
 
-          <section class="orders-panel producao-historico">
-            <h2 id="lotes-titulo">Lotes de produção</h2>
-            <p>As médias consideram os lotes com corte finalizado e perdas informadas. Você também pode retirar um lote manualmente.</p>
-            <div class="producao-tabela">
-              <table aria-labelledby="lotes-titulo">
-                <thead><tr><th scope="col">Lote</th><th scope="col">Data de produção</th><th scope="col">Sabor</th><th scope="col">Massas feitas</th><th scope="col">Gramatura por massa</th><th scope="col">Biscoitos cortados</th><th scope="col">Perdas (unidades)</th></tr></thead>
-                <tbody id="lotes"></tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row" colspan="4">Média geral</th>
-                    <td id="media-gramas">—</td>
-                    <td id="media-rendimento">—</td>
-                    <td><span id="media-perdas">—</span> <small>(<span id="total-perdas">0</span> em todos os lotes)</small></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+          <div class="diario-retorno">
+            <p role="status" id="producao-status"></p>
+            <button type="button" class="order-action" id="recarregar-lotes" hidden>Recarregar diário</button>
+          </div>
+
+          <section class="diario-resumo" aria-labelledby="resumo-titulo">
+            <h2 id="resumo-titulo">Resumo da produção</h2>
+            <dl>
+              <div><dt>Peso médio</dt><dd id="media-gramas">—</dd><dd class="unidade">g por massa</dd></div>
+              <div><dt>Rendimento médio</dt><dd id="media-rendimento">—</dd><dd class="unidade">biscoitos por massa</dd></div>
+              <div><dt>Perda média</dt><dd id="media-perdas">—</dd><dd class="unidade">unidades por massa</dd></div>
+              <div><dt>Perdas totais</dt><dd id="total-perdas">—</dd><dd class="unidade">unidades em todos os lotes</dd></div>
+            </dl>
           </section>
+
+          <section class="diario-historico" aria-labelledby="lotes-titulo">
+            <h2 id="lotes-titulo">Lotes de produção</h2>
+            <p class="diario-legenda">As médias consideram os lotes com corte finalizado e perdas informadas, salvo os retirados manualmente.</p>
+            <ul id="lotes" role="list"></ul>
+          </section>
+          <template id="modelo-lote">
+            <li class="diario-lote">
+              <div class="lote-identidade"><h3></h3><p><span class="lote-codigo"></span> · <time></time></p></div>
+              <dl class="lote-medidas">
+                <div><dt>Massas</dt><dd class="lote-massas"></dd></div>
+                <div><dt>Peso por massa</dt><dd class="lote-peso"></dd></div>
+                <div><dt>Cortados</dt><dd class="lote-corte"></dd></div>
+                <div><dt>Perdas</dt><dd class="lote-perdas"></dd></div>
+              </dl>
+              <span class="lote-situacao"></span>
+              <button type="button" class="lote-menu" aria-expanded="false">Ações <span aria-hidden="true">⌄</span></button>
+              <p class="lote-nota" hidden></p>
+              <div class="lote-acoes" hidden></div>
+            </li>
+          </template>
         </div>
       </section>
     </main>
