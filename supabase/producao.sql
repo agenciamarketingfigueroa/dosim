@@ -78,4 +78,5 @@ end;
 $$;
 revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean) from public,anon;
 grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean) to authenticated;
+notify pgrst, 'reload schema';
 commit;

@@ -165,6 +165,10 @@ No iOS 16.4 ou superior, abra a DoSim pelo ícone da Tela de Início, entre em P
 
 O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions/lembretes-pedidos/index.ts`. Em uma nova instalação, publique a função com a configuração de `supabase/config.toml`, confira a URL do projeto em `disparar_lembretes` e execute o SQL após `painel.sql`. O envio usa chamadas descartáveis do cron, e a chave privada de assinatura fica no banco. O cron tenta novamente a cada cinco minutos durante a hora das 9. Registra o aceite do serviço de push e remove inscrições expiradas.
 
+## Diário de produção
+
+O formulário de `/diario-de-producao/` salva os lotes pela função `dosim_producao`. Na instalação inicial, aplique `supabase/painel.sql` e depois `supabase/producao.sql` no SQL Editor do projeto. Sempre que os parâmetros da função mudarem, reaplique `supabase/producao.sql` antes de publicar o formulário no GitHub Pages. O script atualiza os lotes existentes e solicita que a API recarregue o esquema.
+
 ## Caixa e controle de vendas
 
 A página `/caixa`, acessível pela área interna, registra vendas e saídas com data, categoria, forma de pagamento e valor. Nas vendas de presenteáveis, informe o produto, o sabor e a quantidade. Nas vendas por gramatura, informe o sabor, o peso da embalagem e a quantidade de pacotes. A aba **Dashboard** mostra vendas, despesas, resultado, ticket médio, produtos e sabores mais vendidos por quantidade, evolução do faturamento e distribuição por forma de pagamento para o mês selecionado ou para todo o período. A tela também permite busca, filtros, edição e exclusão dos lançamentos.
