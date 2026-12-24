@@ -39,12 +39,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     cancelar.hidden = !lote;
   }
 
-  function botaoMedias(lote, incompleto) {
+  function botaoDeSituacao(lote, campo, rotulo, resultado) {
     const botao = document.createElement("button");
     botao.type = "button";
     botao.className = "order-action";
-    botao.textContent = lote.fora_das_medias ? "Incluir nas médias" : "Retirar das médias";
-    if (incompleto) botao.textContent = lote.fora_das_medias ? "Incluir ao completar" : "Manter fora ao completar";
+    botao.textContent = rotulo;
     botao.setAttribute("aria-label", botao.textContent + " · lote " + codigo(lote));
     let operacao;
     botao.onclick = async () => {
@@ -54,22 +53,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       status.textContent = "Atualizando lote " + codigo(lote) + "…";
       try {
         const lotes = await auth.producao({
-          lote: lote.id, anterior: lote.versao, operacao, fora_das_medias: !lote.fora_das_medias
+          lote: lote.id, anterior: lote.versao, operacao, [campo]: !lote[campo]
         });
         const atualizado = lotes.find(item => item.id === lote.id);
         if (edicao?.id === lote.id) edicao = atualizado;
         renderizar(lotes);
-        document.getElementById(botao.id).focus();
-        let resultado = atualizado.fora_das_medias ? " retirado das médias." : " incluído nas médias.";
-        if (incompleto && !atualizado.fora_das_medias) resultado = " entrará nas médias ao ser completado.";
+        document.getElementById(botao.id)?.focus();
         status.textContent = "Lote " + codigo(lote) + resultado;
       } catch (erro) {
         status.textContent = erro.message;
         if (erro.status === 409) recarregar.hidden = false;
       } finally { ocupado = form.inert = false; }
     };
-    botao.id = "medias-" + lote.id;
+    botao.id = campo + "-" + lote.id;
     return botao;
+  }
+
+  function botaoMedias(lote, incompleto) {
+    let rotulo = lote.fora_das_medias ? "Incluir nas médias" : "Retirar das médias";
+    let resultado = lote.fora_das_medias ? " incluído nas médias." : " retirado das médias.";
+    if (incompleto) {
+      rotulo = lote.fora_das_medias ? "Incluir ao completar" : "Manter fora ao completar";
+      if (lote.fora_das_medias) resultado = " entrará nas médias ao ser completado.";
+    }
+    return botaoDeSituacao(lote, "fora_das_medias", rotulo, resultado);
   }
 
   function renderizar(lotes) {
@@ -79,7 +86,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const lote of lotes) {
       const aguardaCorte = lote.biscoitos == null;
       const incompleto = aguardaCorte || lote.corte_parcial || lote.perdas == null;
-      if (!lote.fora_das_medias && !incompleto) {
+      if (!lote.dados_perdidos && !lote.fora_das_medias && !incompleto) {
         massasCortadas += lote.massas;
         biscoitos += lote.biscoitos;
         perdasAposCorte += lote.perdas;
@@ -104,9 +111,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       editar.onclick = () => abrirEdicao(form.elements.massas);
       identificacao.append(editar);
-      if (incompleto) identificacao.append(" · Incompleto, fora das médias");
+      if (lote.dados_perdidos) identificacao.append(" · Dados perdidos, fora das médias");
+      else if (incompleto) identificacao.append(" · Incompleto, fora das médias");
       else if (lote.fora_das_medias) identificacao.append(" · Fora das médias");
-      identificacao.append(document.createElement("br"), botaoMedias(lote, incompleto));
+      if (!lote.dados_perdidos) identificacao.append(document.createElement("br"), botaoMedias(lote, incompleto));
+      if (incompleto || lote.dados_perdidos) {
+        const rotulo = lote.dados_perdidos ? "Desfazer marcação" : "Marcar dados como perdidos";
+        const resultado = lote.dados_perdidos ? " reaberto." : " marcado com dados perdidos.";
+        identificacao.append(document.createElement("br"), botaoDeSituacao(lote, "dados_perdidos", rotulo, resultado));
+      }
       linha.append(identificacao);
       const dia = document.createElement("time");
       dia.dateTime = lote.data_producao;
@@ -117,7 +130,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         linha.insertCell().textContent = valor;
       }
       const corte = linha.insertCell();
-      if (aguardaCorte || lote.corte_parcial) {
+      if (lote.dados_perdidos) {
+        corte.textContent = aguardaCorte ? "Sem registro" : numero.format(lote.biscoitos) + (lote.corte_parcial ? " · Corte parcial" : "");
+      } else if (aguardaCorte || lote.corte_parcial) {
         const informar = document.createElement("button");
         informar.type = "button";
         informar.className = "order-action";
@@ -129,7 +144,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         corte.textContent = numero.format(lote.biscoitos);
       }
-      linha.insertCell().textContent = lote.perdas == null ? "A informar" : numero.format(lote.perdas);
+      const perdas = linha.insertCell();
+      if (lote.perdas != null) perdas.textContent = numero.format(lote.perdas);
+      else perdas.textContent = lote.dados_perdidos ? "Sem registro" : "A informar";
       totalPerdas += lote.perdas ?? 0;
       if (lote.observacao) {
         const nota = corpo.insertRow().insertCell();

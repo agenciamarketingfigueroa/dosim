@@ -15,6 +15,7 @@ alter table dosim_private.producao add column if not exists perdas integer check
 alter table dosim_private.producao alter column perdas drop not null, alter column perdas drop default;
 alter table dosim_private.producao add column if not exists corte_parcial boolean not null default false;
 alter table dosim_private.producao add column if not exists fora_das_medias boolean not null default false;
+alter table dosim_private.producao add column if not exists dados_perdidos boolean not null default false;
 alter table dosim_private.producao add column if not exists observacao text not null default '' check (length(observacao) <= 600);
 
 alter table dosim_private.producao add column if not exists sabor text check (length(trim(sabor)) between 1 and 80);
@@ -28,11 +29,13 @@ drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean);
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
   biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null,
   data_producao date default null, perdas integer default null, corte_parcial boolean default null,
-  observacao text default null, fora_das_medias boolean default null, perdas_pendentes boolean default false
+  observacao text default null, fora_das_medias boolean default null, perdas_pendentes boolean default false,
+  dados_perdidos boolean default null
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
@@ -49,9 +52,10 @@ begin
       if atual.versao is distinct from anterior then
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
-      if fora_das_medias is not null then
+      if fora_das_medias is not null or dados_perdidos is not null then
         if atual.id is null then raise exception 'Lote não encontrado'; end if;
-        update dosim_private.producao p set fora_das_medias = $12, versao = operacao where p.id = lote;
+        update dosim_private.producao p set fora_das_medias = coalesce($12, p.fora_das_medias),
+          dados_perdidos = coalesce($14, p.dados_perdidos), versao = operacao where p.id = lote;
       elsif nullif(trim(sabor), '') is null then
         raise exception 'Informe o sabor';
       elsif atual.id is null then
@@ -72,6 +76,6 @@ begin
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean) to authenticated;
 commit;
