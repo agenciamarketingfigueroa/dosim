@@ -100,6 +100,15 @@
     async producao(body = {}) {
       return request("/rest/v1/rpc/dosim_producao", body, await accessToken());
     },
+    async receitas(body = {}) {
+      return request("/rest/v1/rpc/dosim_receitas", body, await accessToken());
+    },
+    async insumos(body = {}) {
+      return request("/rest/v1/rpc/dosim_insumos", body, await accessToken());
+    },
+    async custosProducao(body = {}) {
+      return request("/rest/v1/rpc/dosim_custos_producao", body, await accessToken());
+    },
     async clientes(body = {}) {
       return request("/rest/v1/rpc/dosim_clientes", body, await accessToken());
     },

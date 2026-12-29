@@ -1,4 +1,4 @@
--- Aplicar após painel.sql.
+-- Aplicar após painel.sql e receitas.sql.
 begin;
 create table if not exists dosim_private.producao (
   id uuid primary key,
@@ -17,6 +17,12 @@ alter table dosim_private.producao add column if not exists corte_parcial boolea
 alter table dosim_private.producao add column if not exists fora_das_medias boolean not null default false;
 alter table dosim_private.producao add column if not exists dados_perdidos boolean not null default false;
 alter table dosim_private.producao add column if not exists observacao text not null default '' check (length(observacao) <= 600);
+alter table dosim_private.producao
+  add column if not exists prep_minutes numeric check (prep_minutes between 0 and 999999 and prep_minutes = round(prep_minutes, 2)),
+  add column if not exists shaping_minutes numeric check (shaping_minutes between 0 and 999999 and shaping_minutes = round(shaping_minutes, 2)),
+  add column if not exists packaging_minutes numeric check (packaging_minutes between 0 and 999999 and packaging_minutes = round(packaging_minutes, 2)),
+  add column if not exists oven_minutes_per_batch numeric check (oven_minutes_per_batch between 0 and 999999 and oven_minutes_per_batch = round(oven_minutes_per_batch, 2)),
+  add column if not exists receita_id uuid references dosim_private.receitas(id);
 
 alter table dosim_private.producao add column if not exists sabor text check (length(trim(sabor)) between 1 and 80);
 alter table dosim_private.producao add column if not exists data_producao date;
@@ -30,12 +36,15 @@ drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean);
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
   biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null,
   data_producao date default null, perdas integer default null, corte_parcial boolean default null,
   observacao text default null, fora_das_medias boolean default null, perdas_pendentes boolean default false,
-  dados_perdidos boolean default null
+  dados_perdidos boolean default null, prep_minutes numeric default null, shaping_minutes numeric default null,
+  packaging_minutes numeric default null, oven_minutes_per_batch numeric default null, tempos_informados boolean default false,
+  receita_id uuid default null, somente_tempos boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
@@ -52,22 +61,36 @@ begin
       if atual.versao is distinct from anterior then
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
-      if fora_das_medias is not null or dados_perdidos is not null then
+      if somente_tempos then
+        if atual.id is null then raise exception 'Lote não encontrado'; end if;
+        update dosim_private.producao p set prep_minutes = $15, shaping_minutes = $16,
+          packaging_minutes = $17, oven_minutes_per_batch = $18, versao = operacao
+          where p.id = lote;
+      elsif fora_das_medias is not null or dados_perdidos is not null then
         if atual.id is null then raise exception 'Lote não encontrado'; end if;
         update dosim_private.producao p set fora_das_medias = coalesce($12, p.fora_das_medias),
           dados_perdidos = coalesce($14, p.dados_perdidos), versao = operacao where p.id = lote;
       elsif nullif(trim(sabor), '') is null then
         raise exception 'Informe o sabor';
       elsif atual.id is null then
-        insert into dosim_private.producao(id, numero, massas, gramas, biscoitos, versao, sabor, data_producao, perdas, corte_parcial, observacao)
+        insert into dosim_private.producao(
+          id, numero, massas, gramas, biscoitos, versao, sabor, data_producao, perdas, corte_parcial, observacao,
+          prep_minutes, shaping_minutes, packaging_minutes, oven_minutes_per_batch, receita_id
+        )
           select lote, coalesce(max(p.numero), 0) + 1, $2, $3, $4, operacao, trim($7),
             coalesce($8, (now() at time zone 'America/Sao_Paulo')::date), $9, coalesce($10, false),
-            coalesce(trim($11), '') from dosim_private.producao p;
+            coalesce(trim($11), ''), $15, $16, $17, $18, $20 from dosim_private.producao p;
       else
+        -- O formulário novo pode limpar os tempos e o vínculo. Chamadas antigas preservam esses campos.
         update dosim_private.producao p set massas = $2, gramas = $3, biscoitos = $4, versao = operacao, sabor = trim($7),
           data_producao = coalesce($8, p.data_producao),
           perdas = case when perdas_pendentes then null else coalesce($9, p.perdas) end,
-          corte_parcial = coalesce($10, p.corte_parcial), observacao = coalesce(trim($11), p.observacao)
+          corte_parcial = coalesce($10, p.corte_parcial), observacao = coalesce(trim($11), p.observacao),
+          prep_minutes = case when tempos_informados then $15 else p.prep_minutes end,
+          shaping_minutes = case when tempos_informados then $16 else p.shaping_minutes end,
+          packaging_minutes = case when tempos_informados then $17 else p.packaging_minutes end,
+          oven_minutes_per_batch = case when tempos_informados then $18 else p.oven_minutes_per_batch end,
+          receita_id = case when tempos_informados then $20 else p.receita_id end
           where p.id = lote;
       end if;
     end if;
@@ -76,7 +99,7 @@ begin
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean) to authenticated;
 notify pgrst, 'reload schema';
 commit;

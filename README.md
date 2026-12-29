@@ -123,11 +123,6 @@ A página `/atendimento` apresenta uma pergunta por tela, nesta ordem: categoria
 - As respostas ficam apenas na memória da página; não há banco, armazenamento local nem envio automático.
 - Verificação das regras: `node --test tests/quiz.test.cjs`.
 
-## Custos das receitas
-
-A tabela de custos, suas premissas e os cálculos de referência estão em
-`data/custos-receitas.md`.
-
 ## Frete calculado no carrinho
 
 Ao escolher **Entrega**, o carrinho calcula uma estimativa pela rota e exige a confirmação do cálculo antes de abrir o pedido no WhatsApp. A regra fica no início de `js/main.js`, em `SHIPPING_RULES`.
@@ -165,9 +160,17 @@ No iOS 16.4 ou superior, abra a DoSim pelo ícone da Tela de Início, entre em P
 
 O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions/lembretes-pedidos/index.ts`. Em uma nova instalação, publique a função com a configuração de `supabase/config.toml`, confira a URL do projeto em `disparar_lembretes` e execute o SQL após `painel.sql`. O envio usa chamadas descartáveis do cron, e a chave privada de assinatura fica no banco. O cron tenta novamente a cada cinco minutos durante a hora das 9. Registra o aceite do serviço de push e remove inscrições expiradas.
 
-## Diário de produção
+## Receitas, Diário de produção e Custos de produção
 
-O formulário de `/diario-de-producao/` salva os lotes pela função `dosim_producao`. Na instalação inicial, aplique `supabase/painel.sql` e depois `supabase/producao.sql` no SQL Editor do projeto. Sempre que os parâmetros da função mudarem, reaplique `supabase/producao.sql` antes de publicar o formulário no GitHub Pages. O script atualiza os lotes existentes e solicita que a API recarregue o esquema.
+Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre os ingredientes, as quantidades, as unidades, o modo de preparo e os tempos de referência. Em `/diario-de-producao/`, registre as medições do lote e vincule uma receita para acompanhar suas médias. Os vínculos e tempos podem ser acrescentados em lotes antigos. O forno começa em 32 minutos por fornada nos novos cadastros e o valor pode ser editado ou apagado.
+
+O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes vinculados e concluídos que têm as três etapas informadas. Divida essa soma pelo total de massas equivalentes ou pelo total de biscoitos vendáveis desses mesmos lotes. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
+
+Em `/custos-de-producao/`, cadastre os insumos com os mesmos nomes usados no caderninho. O custo dos ingredientes usa o preço e a quantidade de compra para calcular o valor da porção usada na receita. Quantidades e preços pendentes, nomes sem correspondência e unidades incompatíveis deixam o custo pendente.
+
+O custo direto por biscoito divide a soma dos ingredientes, energia/gás e materiais por receita pelo rendimento vendável médio e acrescenta a embalagem por unidade. A equipe pode registrar 0 nos custos que não se aplicam. Mão de obra fica fora do cálculo, e a margem comercial e o lucro líquido são apurados separadamente. A tabela de referência anterior está em `data/custos-receitas.md` e os valores precisam ser conferidos antes de serem registrados na ferramenta.
+
+No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/producao.sql` e `supabase/custos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
 
 ## Caixa e controle de vendas
 

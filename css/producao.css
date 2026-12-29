@@ -14,6 +14,7 @@
   font-size: .85rem;
 }
 .diario-voltar:hover { color: var(--primary); }
+.diario-receitas { margin-top: .5rem; }
 .diario-titulo {
   display: flex;
   align-items: center;
@@ -57,6 +58,9 @@
 }
 .diario-resumo .unidade, .lote-identidade p, .lote-medidas dt { font-size: .78rem; }
 .diario-legenda { margin: .45rem 0 1.1rem; font-size: .88rem; }
+.diario-medias-tempo .orders-field { max-width: 24rem; margin-top: 1rem; }
+.diario-medias-tempo dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.diario-medias-tempo .diario-legenda { margin: .9rem 0 0; }
 #lotes {
   list-style: none;
   padding: 0;
@@ -114,7 +118,20 @@
 .lote-menu span { display: inline-block; margin-left: .2rem; }
 .lote-menu[aria-expanded="true"] span { transform: rotate(180deg); }
 .lote-menu:hover, .lote-menu[aria-expanded="true"], .lote-acoes button:hover { background: #f5e8e2; }
-.lote-acoes, .lote-nota { grid-column: 1 / -1; }
+.lote-acoes, .lote-nota, .lote-tempos { grid-column: 1 / -1; }
+.lote-tempos {
+  padding-top: .6rem;
+  border-top: 1px dashed var(--line);
+  font-size: .85rem;
+}
+.lote-tempos summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--primary-strong);
+  font-weight: 650;
+}
+.lote-tempo-ativo { margin: .5rem 0; color: var(--muted); }
+.lote-tempos .lote-medidas { padding: 0; border: 0; }
 .lote-acoes {
   display: flex;
   flex-wrap: wrap;
@@ -126,11 +143,30 @@
 .diario-vazio { padding: 2rem; text-align: center; color: var(--muted); }
 .diario-painel { background: var(--surface); }
 #lote-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.producao-base {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .producao-campos {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
+.producao-tempos {
+  min-width: 0;
+  margin: 0;
+  padding: .75rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.producao-tempos legend { padding-inline: .35rem; font-weight: 750; }
+.producao-tempos p { margin: 0 0 .8rem; color: var(--muted); font-size: .85rem; }
+.producao-tempos .producao-campos { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+.producao-campos small { font-weight: 500; }
 #lote-form input:not([type="checkbox"]), #lote-form textarea {
   width: 100%;
   min-width: 0;
@@ -160,13 +196,15 @@
   .lote-menu { grid-area: 1 / 2; }
   .lote-situacao { grid-area: 2 / 1 / 3 / -1; }
   .lote-medidas { grid-area: 3 / 1 / 4 / -1; border-top: 1px solid var(--line); padding-top: .8rem; }
-  .producao-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .producao-campos, .producao-tempos .producao-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 580px) {
   .diario-titulo { flex-wrap: wrap; }
   .diario-resumo dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 0; }
+  .diario-medias-tempo dl { grid-template-columns: minmax(0, 1fr); }
+  .diario-medias-tempo dl > div { padding: 0; border: 0; }
   .diario-resumo dl > div:nth-child(odd) { padding-left: 0; border: 0; }
   .diario-resumo dl > div:nth-child(even) { padding-right: 0; }
-  .producao-campos { grid-template-columns: minmax(0, 1fr); }
+  .producao-campos, .producao-tempos .producao-campos { grid-template-columns: minmax(0, 1fr); }
   .lote-medidas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

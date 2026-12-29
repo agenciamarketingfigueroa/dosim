@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MFJCJSGP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-name" content="DoSim" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="DoSim" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Receitas | DoSim</title>
+    <meta name="theme-color" content="#6f4e37" />
+    <link rel="icon" type="image/svg+xml" href="/assets/img/fav-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
+    <script src="/js/main.js?v=20261029" defer></script>
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=8" defer></script>
+    <script src="/js/receitas.js?v=2" defer></script>
+    <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+    <link rel="stylesheet" href="/css/receitas.css?v=2" />
+  </head>
+  <body class="orders-page">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+    <div class="announcement">Feito à mão <span aria-hidden="true">♥</span> para dizer, presentear e celebrar <span aria-hidden="true">♥</span> Contagem · MG</div>
+<header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="DoSim Confeitaria — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="152" height="76"></a><button class="menu-toggle" type="button" aria-label="Abrir menu principal" aria-expanded="false" aria-controls="menu-principal"><span></span><span></span><span></span></button><nav id="menu-principal" class="site-nav" aria-label="Menu principal"><ul><li><a href="/">Início</a></li><li><a href="/colecoes/">Coleções</a></li><li><a href="/produtos">Presentes</a></li><li><a href="/gramatura">Sabores</a></li><li><a href="/biscoitos-personalizados">Personalizados</a></li><li><a class="nav-order" href="/atendimento">Vamos encomendar? <span aria-hidden="true">↗</span></a></li></ul></nav></div></header>
+
+    <main id="conteudo" class="orders-main">
+      <section class="orders-dashboard fichas-producao" data-receitas hidden>
+        <div class="container orders-shell">
+          <header class="receitas-header">
+            <nav aria-label="Navegação interna">
+              <a href="/area-interna/"><span aria-hidden="true">←</span> Área interna</a>
+              <a href="/diario-de-producao/">Diário de produção <span aria-hidden="true">↗</span></a>
+            </nav>
+            <div class="receitas-acoes">
+              <h1 class="section-title">Receitas</h1>
+              <button class="btn btn-primary" type="button" id="nova-receita" aria-controls="receita-edicao" disabled>Nova receita</button>
+            </div>
+          </header>
+
+          <div class="receitas-retorno">
+            <p id="receitas-status" role="status"></p>
+            <button class="order-action" type="button" id="recarregar-receitas" hidden>Recarregar dados</button>
+          </div>
+          <p id="receitas-vazio" hidden>Cadastre a primeira receita com os ingredientes, as quantidades e o modo de preparo.</p>
+
+          <section id="receita-edicao" class="receitas-painel" aria-labelledby="receita-edicao-titulo" hidden>
+            <h2 id="receita-edicao-titulo">Nova receita</h2>
+            <form id="receita-form">
+              <label class="orders-field receita-nome">
+                <span>Nome da receita</span>
+                <input name="nome" maxlength="80" required />
+              </label>
+
+              <fieldset>
+                <legend>Ingredientes</legend>
+                <div id="ingredientes-receita"></div>
+                <button class="order-action" type="button" id="adicionar-ingrediente">Adicionar ingrediente</button>
+                <template id="modelo-ingrediente">
+                  <div class="receitas-ingrediente">
+                    <label class="orders-field"><span>Ingrediente</span>
+                      <input data-ingrediente="nome" maxlength="80" required /></label>
+                    <label class="orders-field"><span>Quantidade</span>
+                      <input data-ingrediente="quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" /></label>
+                    <label class="orders-field"><span>Unidade</span>
+                      <input data-ingrediente="unidade" list="unidades-receita" maxlength="32" required /></label>
+                    <button class="order-action" type="button" aria-label="Remover ingrediente">Remover</button>
+                  </div>
+                </template>
+                <datalist id="unidades-receita">
+                  <option value="g"></option><option value="kg"></option>
+                  <option value="ml"></option><option value="l"></option>
+                  <option value="un"></option><option value="colher de sopa"></option><option value="colher de chá"></option>
+                </datalist>
+              </fieldset>
+
+              <label class="orders-field">
+                <span>Modo de preparo</span>
+                <textarea name="modo_preparo" rows="7" maxlength="12000"></textarea>
+              </label>
+
+              <fieldset>
+                <legend>Tempos de referência</legend>
+                <p>Use estes tempos como orientação no preparo da receita.</p>
+                <div class="receitas-campos">
+                  <label class="orders-field"><span>Preparo da massa (min por receita)</span>
+                    <input name="prep_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
+                  <label class="orders-field"><span>Abrir, cortar e carimbar (min por receita)</span>
+                    <input name="shaping_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
+                  <label class="orders-field"><span>Embalagem (min por receita)</span>
+                    <input name="packaging_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
+                  <label class="orders-field"><span>Forno (min por fornada)</span>
+                    <input name="oven_minutes_per_batch" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
+                </div>
+                <p>Use 0 na embalagem quando ela não se aplicar. O forno começa em 32 min por fornada e pode ser ajustado. Deixe em branco os campos ainda sem informação.</p>
+              </fieldset>
+
+              <div class="orders-form-actions">
+                <button class="btn btn-primary" type="submit">Salvar receita</button>
+                <button class="btn btn-secondary" type="button" id="cancelar-receita">Cancelar</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="receita-detalhes" aria-labelledby="receita-titulo" hidden>
+            <div class="receitas-acoes">
+              <label class="orders-field receita-nome"><span>Receita</span>
+                <select id="receita-selecao"></select>
+              </label>
+              <button class="btn btn-secondary" type="button" id="editar-receita" aria-controls="receita-edicao">Editar receita</button>
+            </div>
+            <h2 id="receita-titulo"></h2>
+
+            <div class="receitas-indicadores">
+              <section class="receitas-painel" aria-labelledby="receita-ingredientes-titulo">
+                <h3 id="receita-ingredientes-titulo">Ingredientes</h3>
+                <dl id="receita-ingredientes-lista"></dl>
+                <p id="receita-ingredientes-vazio" class="receitas-nota">Ingredientes a informar.</p>
+                <details>
+                  <summary>Tempos de referência</summary>
+                  <dl>
+                    <div><dt>Preparo da massa</dt><dd data-tempo-receita="prep_minutes"></dd></div>
+                    <div><dt>Abrir, cortar e carimbar</dt><dd data-tempo-receita="shaping_minutes"></dd></div>
+                    <div><dt>Embalagem</dt><dd data-tempo-receita="packaging_minutes"></dd></div>
+                    <div><dt>Forno por fornada</dt><dd data-tempo-receita="oven_minutes_per_batch"></dd></div>
+                  </dl>
+                </details>
+              </section>
+
+              <section class="receitas-painel" aria-labelledby="receita-preparo-titulo">
+                <h3 id="receita-preparo-titulo">Modo de preparo</h3>
+                <p id="receita-preparo"></p>
+              </section>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><div class="container"><div class="footer-inner"><div><a class="footer-logo" href="/" aria-label="DoSim — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="155" height="80" loading="lazy"></a><p class="footer-note">Pequeno no tamanho. Grande no carinho.</p></div><div class="footer-links"><a href="/colecoes/">Nossas coleções</a><a href="/contato">Contato</a><a href="https://www.instagram.com/dosimconfeitaria/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://wa.me/5531996154698" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></div><div class="footer-bottom"><span>© <span data-current-year>2026</span> DoSim Confeitaria · Contagem, MG</span><span>Cada biscoito é um passo para o nosso sim. ♡</span><a href="/area-interna">Área interna</a></div></div></footer>
+  </body>
+</html>

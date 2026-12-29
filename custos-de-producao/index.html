@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MFJCJSGP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-name" content="DoSim" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="DoSim" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Custos de produção | DoSim</title>
+    <meta name="theme-color" content="#6f4e37" />
+    <link rel="icon" type="image/svg+xml" href="/assets/img/fav-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
+    <script src="/js/main.js?v=20261029" defer></script>
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=8" defer></script>
+    <script src="/js/production-metrics.js?v=1" defer></script>
+    <script src="/js/direct-costs.js?v=1" defer></script>
+    <script src="/js/custos-producao.js?v=1" defer></script>
+    <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+    <link rel="stylesheet" href="/css/receitas.css?v=2" />
+  </head>
+  <body class="orders-page">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+    <div class="announcement">Feito à mão <span aria-hidden="true">♥</span> para dizer, presentear e celebrar <span aria-hidden="true">♥</span> Contagem · MG</div>
+<header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="DoSim Confeitaria — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="152" height="76"></a><button class="menu-toggle" type="button" aria-label="Abrir menu principal" aria-expanded="false" aria-controls="menu-principal"><span></span><span></span><span></span></button><nav id="menu-principal" class="site-nav" aria-label="Menu principal"><ul><li><a href="/">Início</a></li><li><a href="/colecoes/">Coleções</a></li><li><a href="/produtos">Presentes</a></li><li><a href="/gramatura">Sabores</a></li><li><a href="/biscoitos-personalizados">Personalizados</a></li><li><a class="nav-order" href="/atendimento">Vamos encomendar? <span aria-hidden="true">↗</span></a></li></ul></nav></div></header>
+
+    <main id="conteudo" class="orders-main">
+      <section class="orders-dashboard fichas-producao" data-custos-producao hidden>
+        <div class="container orders-shell">
+          <header class="receitas-header">
+            <nav aria-label="Navegação interna">
+              <a href="/area-interna/"><span aria-hidden="true">←</span> Área interna</a>
+              <a href="/receitas/">Receitas</a>
+              <a href="/diario-de-producao/">Diário de produção</a>
+            </nav>
+            <div class="receitas-acoes"><h1 class="section-title">Custos de produção</h1></div>
+          </header>
+
+          <div class="receitas-retorno">
+            <p id="custos-status" role="status"></p>
+            <button class="order-action" type="button" id="recarregar-custos" hidden>Recarregar dados</button>
+          </div>
+
+          <section class="receitas-painel receitas-custos" aria-labelledby="custo-titulo">
+            <h2 id="custo-titulo">Custo direto</h2>
+            <label class="orders-field receita-nome custos-selecao"><span>Receita</span>
+              <select id="custo-receita" disabled></select>
+            </label>
+            <p id="custos-sem-receita" class="receitas-nota" hidden>Cadastre uma receita no caderninho para calcular seu custo.</p>
+            <div id="custo-resultado" hidden>
+              <dl>
+                <div><dt>Ingredientes por receita</dt><dd id="custo-ingredientes">—</dd></div>
+                <div><dt>Custo direto por receita, antes da embalagem</dt><dd id="custo-total-receita">—</dd></div>
+                <div><dt>Custo direto por biscoito vendável, com embalagem quando aplicável</dt><dd id="custo-direto-biscoito">—</dd></div>
+              </dl>
+              <p id="custo-rendimento" class="receitas-nota"></p>
+              <details>
+                <summary>Custos dos ingredientes</summary>
+                <dl id="custos-ingredientes-lista"></dl>
+              </details>
+              <p class="receitas-nota custos-aviso">O custo direto exclui mão de obra. O lucro líquido é apurado separadamente com as receitas e despesas do negócio.</p>
+            </div>
+          </section>
+
+          <div class="receitas-indicadores">
+            <section class="receitas-painel" aria-labelledby="insumos-titulo">
+              <h2 id="insumos-titulo">Preços de insumos</h2>
+              <form class="custos-form" id="insumo-form" inert>
+                <label class="orders-field"><span>Insumo cadastrado</span>
+                  <select id="insumo-selecao"><option value="">Novo insumo</option></select>
+                </label>
+                <label class="orders-field"><span>Nome do insumo</span>
+                  <input name="nome" maxlength="80" list="nomes-ingredientes" required />
+                </label>
+                <datalist id="nomes-ingredientes"></datalist>
+                <div class="receitas-campos">
+                  <label class="orders-field"><span>Quantidade comprada</span>
+                    <input name="quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" />
+                  </label>
+                  <label class="orders-field"><span>Unidade de compra</span>
+                    <select name="unidade" required>
+                      <option value="">Selecione</option>
+                      <option value="g">g</option><option value="kg">kg</option>
+                      <option value="ml">ml</option><option value="l">L</option>
+                      <option value="un">unidade</option>
+                      <option value="cm">cm</option><option value="m">m</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="orders-field"><span>Preço pago (R$)</span>
+                  <input name="preco" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" />
+                </label>
+                <p class="receitas-nota">Use o mesmo nome registrado no caderninho. O cálculo exige unidades compatíveis entre a compra e a receita.</p>
+                <div><button class="btn btn-primary" type="submit">Salvar insumo</button></div>
+              </form>
+            </section>
+
+            <section class="receitas-painel" aria-labelledby="gastos-titulo">
+              <h2 id="gastos-titulo">Outros custos da receita</h2>
+              <p id="gastos-nome" class="receitas-nota"></p>
+              <form class="custos-form" id="gastos-form" inert>
+                <label class="orders-field"><span>Energia e gás (R$ por receita)</span>
+                  <input name="energia_por_receita" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" /></label>
+                <label class="orders-field"><span>Materiais de produção (R$ por receita)</span>
+                  <input name="materiais_por_receita" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" /></label>
+                <label class="orders-field"><span>Embalagem (R$ por biscoito vendável)</span>
+                  <input name="embalagem_por_biscoito" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" /></label>
+                <p class="receitas-nota">Registre a parcela de energia e gás usada pela receita. Para embalagem coletiva, divida o custo do pacote pelas unidades que ele contém. Use 0 quando um gasto não se aplicar.</p>
+                <div><button class="btn btn-primary" type="submit">Salvar outros custos</button></div>
+              </form>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><div class="container"><div class="footer-inner"><div><a class="footer-logo" href="/" aria-label="DoSim — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="155" height="80" loading="lazy"></a><p class="footer-note">Pequeno no tamanho. Grande no carinho.</p></div><div class="footer-links"><a href="/colecoes/">Nossas coleções</a><a href="/contato">Contato</a><a href="https://www.instagram.com/dosimconfeitaria/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://wa.me/5531996154698" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></div><div class="footer-bottom"><span>© <span data-current-year>2026</span> DoSim Confeitaria · Contagem, MG</span><span>Cada biscoito é um passo para o nosso sim. ♡</span><a href="/area-interna">Área interna</a></div></div></footer>
+  </body>
+</html>
