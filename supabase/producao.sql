@@ -10,6 +10,9 @@ create table if not exists dosim_private.producao (
   versao uuid not null
 );
 alter table dosim_private.producao enable row level security;
+alter table dosim_private.producao
+  add column if not exists montagem jsonb check (montagem is null or jsonb_typeof(montagem) = 'object'),
+  add column if not exists gas jsonb check (gas is null or jsonb_typeof(gas) = 'object');
 alter table dosim_private.producao alter column biscoitos drop not null;
 alter table dosim_private.producao add column if not exists perdas integer check (perdas between 0 and 9999999);
 alter table dosim_private.producao alter column perdas drop not null, alter column perdas drop default;
@@ -62,6 +65,7 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke all on function dosim_private.sabor_producao_canonico(text) from public,anon,authenticated;
 
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean);
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
   biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null,
@@ -71,7 +75,8 @@ create or replace function public.dosim_producao(
   packaging_minutes numeric default null, oven_minutes_per_batch numeric default null, tempos_informados boolean default false,
   receita_id uuid default null, somente_tempos boolean default false,
   padrao_id uuid default null, padrao_informado boolean default false, somente_classificacao boolean default false,
-  classificacao_por_sabor boolean default false
+  classificacao_por_sabor boolean default false, montagem jsonb default null, montagem_informada boolean default false,
+  gas jsonb default null, gas_informado boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
@@ -92,10 +97,40 @@ begin
       if atual.versao is distinct from anterior then
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
+      if montagem_informada and montagem is not null then
+        if montagem ? 'insumo' and (jsonb_typeof(montagem->'insumo') is distinct from 'string'
+          or length(trim(montagem->>'insumo')) not between 1 and 80) then
+          raise exception 'Informe o insumo do recheio';
+        end if;
+        if coalesce(montagem->>'partes_por_unidade', '') !~ '^[1-9][0-9]{0,2}$'
+          or coalesce(jsonb_typeof(montagem->'discos'), 'null') not in ('null', 'number')
+          or coalesce(jsonb_typeof(montagem->'finalizados'), 'null') not in ('null', 'number')
+          or coalesce(jsonb_typeof(montagem->'vendaveis'), 'null') not in ('null', 'number')
+          or coalesce(jsonb_typeof(montagem->'recheio_gramas'), 'null') not in ('null', 'number') then
+          raise exception 'Contagens da montagem inválidas';
+        end if;
+        if exists (select 1 from jsonb_each(montagem) e where e.key in ('discos','finalizados','vendaveis')
+          and ((e.value #>> '{}')::numeric < 0 or (e.value #>> '{}')::numeric > 9999999 or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric)))
+          or (montagem->>'finalizados')::numeric > floor((montagem->>'discos')::numeric / (montagem->>'partes_por_unidade')::numeric)
+          or (montagem->>'vendaveis')::numeric > (montagem->>'finalizados')::numeric
+          or (montagem->>'recheio_gramas')::numeric < 0 or (montagem->>'recheio_gramas')::numeric > 999999 then
+          raise exception 'Revise discos, finalizados, vendáveis e consumo de recheio';
+        end if;
+        if montagem->>'vendaveis' is not null and (montagem->>'discos' is null or montagem->>'finalizados' is null) then
+          raise exception 'Informe discos e finalizados antes dos vendáveis';
+        end if;
+      end if;
+      if gas_informado and gas is not null then
+        if coalesce(jsonb_typeof(gas->'fornadas'), 'null') not in ('null', 'number')
+          or (gas->>'fornadas')::numeric <= 0 or (gas->>'fornadas')::numeric > 999999
+          or (gas->>'sessao_id' is not null and not exists (select 1 from dosim_private.sessoes_forno s where s.id = (gas->>'sessao_id')::uuid)) then
+          raise exception 'Sessão ou quantidade de fornadas inválida';
+        end if;
+      end if;
       if automatico then
         sabor_canonico := dosim_private.sabor_producao_canonico(sabor);
         padrao.grupo := case when sabor_canonico = 'salgado' then 'salgado' else 'doce' end;
-        padrao.espessura_mm := case when sabor_canonico = 'salgado' then 3 else 6 end;
+        padrao.espessura_mm := case when sabor_canonico in ('salgado', 'ninho com nutella') then 3 else 6 end;
         classificar_sabor := atual.id is null
           or sabor_canonico is distinct from dosim_private.sabor_producao_canonico(atual.sabor);
       elsif (padrao_informado or somente_classificacao) and $22 is not null then
@@ -170,13 +205,17 @@ begin
           end
           where p.id = lote;
       end if;
+      update dosim_private.producao p set
+        montagem = case when montagem_informada then $26 else p.montagem end,
+        gas = case when gas_informado then $28 else p.gas end
+      where p.id = lote;
     end if;
   end if;
   return (select coalesce(jsonb_agg(to_jsonb(p) order by p.data_producao desc, p.numero desc), '[]')
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean,jsonb,boolean,jsonb,boolean) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean,jsonb,boolean,jsonb,boolean) to authenticated;
 notify pgrst, 'reload schema';
 commit;

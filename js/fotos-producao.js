@@ -52,6 +52,7 @@
         if (idAtual !== id) return;
         input.value = "";
         status.textContent = "Foto salva.";
+        document.dispatchEvent(new CustomEvent("dosim-foto-atualizada", { detail: { tipo, id } }));
         await carregar(id);
       } catch (erro) {
         if (idAtual === id) status.textContent = erro.message;
@@ -75,5 +76,53 @@
     };
   }
 
-  globalThis.DoSimFotosProducao = Object.freeze({ configurar });
+  function criarMiniaturas() {
+    const arquivos = new Map();
+    const urls = new Set();
+    const modal = document.createElement("dialog");
+    modal.className = "foto-ampliada";
+    const imagem = document.createElement("img");
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.textContent = "Fechar foto";
+    fechar.onclick = () => modal.close();
+    const editar = document.createElement("button");
+    editar.type = "button";
+    editar.textContent = "Editar cadastro";
+    modal.append(imagem, fechar, editar);
+    document.body.append(modal);
+    async function carregar(tipo, id) {
+      if (!id) return null;
+      const key = `${tipo}/${id}`;
+      if (!arquivos.has(key)) arquivos.set(key, globalThis.DoSimInternalAuth.fotoProducao(tipo, id).then(arquivo => {
+        if (!arquivo || !formatos.includes(arquivo.type)) return null;
+        const url = URL.createObjectURL(arquivo);
+        urls.add(url);
+        return url;
+      }).catch(() => null));
+      return arquivos.get(key);
+    }
+    window.addEventListener("pagehide", () => { urls.forEach(url => URL.revokeObjectURL(url)); arquivos.clear(); urls.clear(); });
+    return { carregar, invalidar(tipo, id) { arquivos.delete(`${tipo}/${id}`); }, botao(tipo, id, nome, aoEditar) {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "insumo-miniatura";
+      botao.textContent = "Sem foto";
+      botao.setAttribute("aria-label", `Foto de ${nome} e edição do cadastro`);
+      botao.onclick = aoEditar;
+      carregar(tipo, id).then(url => {
+        if (!url) return;
+        const mini = document.createElement("img");
+        mini.src = url; mini.alt = nome; mini.loading = "lazy";
+        botao.replaceChildren(mini);
+        botao.onclick = () => {
+          imagem.src = url; imagem.alt = nome;
+          editar.onclick = () => { modal.close(); aoEditar(); };
+          modal.showModal();
+        };
+      });
+      return botao;
+    } };
+  }
+  globalThis.DoSimFotosProducao = Object.freeze({ configurar, criarMiniaturas });
 })();

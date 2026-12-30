@@ -126,6 +126,27 @@
 }
 .receita-ingrediente-marca { display: block; margin-top: .15rem; color: var(--muted); }
 
+.receitas-galeria:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.receita-cartao { display: grid; gap: .65rem; padding: .65rem .65rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.receita-cartao:focus-visible, .insumo-miniatura:focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 3px; }
+.receita-cartao strong { font-family: var(--font-display); font-size: clamp(1.05rem, 2vw, 1.45rem); line-height: 1.3; overflow-wrap: anywhere; }
+.receita-capa { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: .65rem; background: #efe0cf; color: var(--primary-strong); font-size: .75rem; }
+.receita-capa img { width: 100%; height: 100%; object-fit: cover; }
+.receita-cartao[data-sabor="chocolate"] .receita-capa { background: #dec4b2; }
+.receita-cartao[data-sabor="canela"] .receita-capa { background: #ead2ba; }
+.receita-cartao[data-sabor="ninho com nutella"] .receita-capa { background: #f0e5d7; }
+.receita-cartao[data-sabor="cappuccino"] .receita-capa { background: #e1cdc0; }
+.receita-cartao[data-sabor="ovomaltine"] .receita-capa { background: #d7b9a4; }
+.receita-cartao[data-sabor="salgado"] .receita-capa { background: #dce5d5; }
+.insumo-miniatura { width: 3.5rem; height: 3.5rem; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: .6rem; color: var(--muted); background: var(--surface); font: inherit; font-size: .65rem; cursor: pointer; }
+.insumo-miniatura img { width: 100%; height: 100%; object-fit: contain; }
+.foto-ampliada { width: min(92vw, 46rem); padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); color: var(--text); }
+.foto-ampliada::backdrop { background: #35251d99; }
+.foto-ampliada img { display: block; width: 100%; max-height: 70vh; object-fit: contain; margin-bottom: 1rem; }
+.foto-ampliada button { min-height: 44px; margin: .25rem; padding: .5rem .8rem; cursor: pointer; }
+.custos-insumos li { grid-template-columns: 3.5rem minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+@media (min-width: 720px) { .receitas-galeria:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } }
+
 @media (max-width: 700px) {
   .receitas-indicadores { grid-template-columns: minmax(0, 1fr); }
   .receitas-painel .custos-comparacao { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -138,6 +159,8 @@
 
 @media (max-width: 480px) {
   .receitas-campos { grid-template-columns: minmax(0, 1fr); }
-  .custos-insumos li { grid-template-columns: minmax(0, 1fr) auto; }
-  .custos-insumos li .order-action { grid-column: 2; grid-row: 1 / span 2; }
+  .custos-insumos li { grid-template-columns: 3.5rem minmax(0, 1fr); }
+  .custos-insumos li > p { grid-column: 2; font-size: .8rem; }
+  .custos-insumos li .order-action { grid-column: 2; min-height: 44px; }
+  .custos-insumos li .insumo-miniatura { grid-row: 1 / span 2; }
 }

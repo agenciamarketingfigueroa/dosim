@@ -212,3 +212,6 @@
   .producao-campos, .producao-tempos .producao-campos { grid-template-columns: minmax(0, 1fr); }
   .lote-medidas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.lote-montagem, .lote-gas { grid-column: 1 / -1; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere; }
+#sessao-forno-form { display: grid; gap: 1rem; margin-top: 1rem; }
+#sessao-forno-form input, #sessao-forno-form select, #lote-montagem input, #lote-gas select, #lote-gas input { max-width: 100%; min-width: 0; padding: .65rem; border: 1px solid var(--line); border-radius: .65rem; font: inherit; }

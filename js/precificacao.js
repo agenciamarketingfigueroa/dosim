@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const modelo = globalThis.DoSimDirectCosts;
   const receitaAtual = () => receitas?.find(item => item.id === selecaoReceita.value);
   const saborAtual = () => selecaoSabor.value;
-  let receitas, gastos, insumos, lotes, forno, padroes, tentativa;
+  let receitas, gastos, insumos, lotes, forno, padroes, tentativa, sessoes;
   let ocupado = false;
 
   function atualizarControles() {
@@ -87,6 +87,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { embalagem, materiais, fornadas_por_receita } = configuracao ?? {};
     formGastos.elements.fornadas_por_receita.value = fornadas_por_receita ?? "";
     formGastos.elements.tempo_forno_minutos.value = configuracao?.tempo_forno_minutos ?? "";
+    formGastos.elements.receitas_por_sessao.value = configuracao?.receitas_por_sessao ?? "";
     formGastos.elements.unidades_por_embalagem.value = embalagem?.unidades_por_embalagem ?? "";
     preencherOpcoes(formGastos.elements.embalagem, [new Option("Pendente de preenchimento", ""), new Option("Sem embalagem", "sem")],
       opcoesDeInsumo("embalagem"), embalagem?.sem_embalagem ? "sem" : (embalagem?.insumo_id ?? ""));
@@ -109,6 +110,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return {
       fornadas_por_receita: numero(campos.fornadas_por_receita),
       tempo_forno_minutos: numero(campos.tempo_forno_minutos),
+      receitas_por_sessao: numero(campos.receitas_por_sessao),
       materiais: campos.sem_materiais.checked ? [] : (materiais.length ? materiais : null),
       embalagem: embalagem === "sem" ? { sem_embalagem: true } : (embalagem ? {
         insumo_id: embalagem, unidades_por_embalagem: numero(campos.unidades_por_embalagem),
@@ -159,10 +161,10 @@ document.addEventListener("DOMContentLoaded", () => {
     texto("custo-espessura", descricao);
     texto("gastos-nome", `${receita.nome} · ${descricao}`);
     const consumo = lerConsumo();
-    const dados = modelo.calcularPorSabor(receita, sabor, lotes, insumos ?? [], consumo, forno);
+    const dados = modelo.calcularPorSabor(receita, sabor, lotes, insumos ?? [], consumo, forno, sessoes);
     const amostra = dados.producao;
     const aguardando = amostra?.productionCount === 0;
-    texto("custo-yield", aguardando ? "Aguardando primeira produção" : (amostra ? decimal.format(amostra.yieldPerRecipe) : "Indisponível"));
+    texto("custo-yield", aguardando ? "Rendimento pendente" : (amostra ? decimal.format(amostra.yieldPerRecipe) : "Indisponível"));
     texto("custo-total-receita", custo(dados.porReceita));
     texto("custo-biscoito-sem-embalagem", aguardando ? "—" : custo(dados.porBiscoitoSemEmbalagem));
     texto("custo-direto-biscoito", aguardando ? "—" : custo(dados.porBiscoito));
@@ -170,6 +172,12 @@ document.addEventListener("DOMContentLoaded", () => {
     texto("custo-materiais", custo(dados.materiaisPorReceita));
     texto("custo-gas", custo(dados.gasPorReceita));
     texto("custo-embalagem", custo(dados.embalagemPorBiscoito));
+    texto("custo-massa", custo(dados.massaPorBiscoito));
+    texto("custo-recheio", custo(dados.recheioPorBiscoito));
+    texto("recheio-referencia", !modelo.recipeFinishing(receita) ? "Sem recheio" : dados.gramasPorUnidade == null ? "Consumo pendente" : `${quantidades.format(dados.gramasPorUnidade)} g/vendável · ${dados.recheioEstimado ? "referência cadastrada (estimativa editável na receita)" : "média real do Diário, incluindo perdas"}`);
+    texto("gas-pre", `${dados.gas.minutosPre == null ? "Tempo pendente" : decimal.format(dados.gas.minutosPre) + " min"} · ${custo(dados.gas.pre)}`);
+    texto("gas-forno", `${Number.isFinite(dados.gas.minutosForno) ? decimal.format(dados.gas.minutosForno) + " min" : "Tempo pendente"} · ${custo(dados.gas.forno)}`);
+    texto("gas-origem", dados.gas.estimado ? "Estimativa pelos parâmetros cadastrados" : "Sessões do Diário (rateio por tempo de forno)");
     const comPacote = Boolean(consumo.embalagem?.insumo_id);
     document.querySelector("#custo-do-pacote").hidden = !comPacote;
     const custoPacote = comPacote && dados.porBiscoito != null ? dados.porBiscoito * consumo.embalagem.unidades_por_embalagem : null;
@@ -204,8 +212,8 @@ document.addEventListener("DOMContentLoaded", () => {
     status.textContent = "Carregando informações de produção…";
     const receitaId = selecaoReceita.value;
     const sabor = saborAtual();
-    const dados = await Promise.allSettled([auth.receitas(), auth.custosProducao(), auth.insumos(), auth.producao(), auth.forno(), auth.padroesProducao()]);
-    [receitas, gastos, insumos, lotes, forno, padroes] = dados.map(resultado => resultado.value);
+    const dados = await Promise.allSettled([auth.receitas(), auth.custosProducao(), auth.insumos(), auth.producao(), auth.forno(), auth.padroesProducao(), auth.sessoesForno()]);
+    [receitas, gastos, insumos, lotes, forno, padroes, sessoes] = dados.map(resultado => resultado.value);
     const erro = dados.find(resultado => resultado.status === "rejected");
     status.textContent = erro?.reason.message ?? "";
     recarregar.hidden = !erro;

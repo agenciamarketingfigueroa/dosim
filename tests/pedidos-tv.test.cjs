@@ -93,7 +93,7 @@ test("groups known spelling aliases and leaves flavors without their own measure
   ], { today });
 
   assert.deepEqual(result.demand.map(row => [row.flavor, row.units, row.thickness, row.yieldPerRecipe]), [
-    ["Ovomaltine", 22, 6, 11], ["Salgado", 22, 3, 11], ["Cappuccino", 11, 6, 11], ["Ninho com Nutella", 11, 6, null],
+    ["Ovomaltine", 22, 6, 11], ["Salgado", 22, 3, 11], ["Cappuccino", 11, 6, 11], ["Ninho com Nutella", 11, 3, null],
   ]);
 });
 

@@ -14,6 +14,7 @@
     ? sabor.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ") : "";
   const saboresConhecidos = new Map(SABORES.map(sabor => [normalizeFlavor(sabor), sabor]));
   const SALGADO_3_MM = "8f2b7341-bd27-4342-9058-304e84f35303";
+  const NINHO_RECHEADO = "8f2b7341-bd27-4342-9058-304e84f35304";
   const grupoPorSabor = new Map([
     ["tradicional", "doce"], ["chocolate", "doce"], ["canela", "doce"],
     ["cappuccino", "doce"], ["capuccino", "doce"], ["ninho com nutella", "doce"], ["ovomaltine", "doce"],
@@ -32,6 +33,7 @@
   function profile(sabor) {
     const key = saborKey(sabor);
     if (!key) return null;
+    if (key === "ninho com nutella") return { grupo: "doce", espessura_mm: 3, nome: "Ninho com Nutella", partes_por_unidade: 2 };
     return key === "salgado" ? { grupo: "salgado", espessura_mm: 3, nome: "Salgado" }
       : { grupo: "doce", espessura_mm: 6, nome: flavorLabel(sabor) };
   }
@@ -39,6 +41,7 @@
   function matchesFlavor(lote, sabor) {
     const esperado = profile(sabor);
     if (!esperado || saborKey(lote.sabor) !== saborKey(sabor)) return false;
+    if (esperado.partes_por_unidade && (!lote.montagem || Number(lote.espessura_mm) !== 3)) return false;
     if (lote.grupo && lote.grupo !== esperado.grupo) return false;
     if (lote.espessura_mm != null) return Number(lote.espessura_mm) === esperado.espessura_mm;
     if (lote.padrao_id) return lote.padrao_id === SALGADO_3_MM && esperado.grupo === "salgado";
@@ -76,13 +79,14 @@
     for (const lote of lotes) {
       if (lote.corte_parcial || lote.fora_das_medias || lote.dados_perdidos || lote.cancelado || lote.cancelada) continue;
       if (!Number.isFinite(lote.massas) || lote.massas <= 0) continue;
-      if (!isMeasured(lote.biscoitos) || !isMeasured(lote.perdas) || lote.perdas > lote.biscoitos) continue;
+      if (!lote.montagem && (!isMeasured(lote.biscoitos) || !isMeasured(lote.perdas) || lote.perdas > lote.biscoitos)) continue;
 
-      const sellable = lote.biscoitos - lote.perdas;
+      const sellable = sellableUnits(lote);
+      if (sellable === null) continue;
       productionCount += 1;
       recipeCount += lote.massas;
       sellableCount += sellable;
-      losses += lote.perdas;
+      losses += lote.montagem ? lote.montagem.finalizados - sellable : lote.perdas;
       if (lote.sabor && Number.isFinite(lote.gramas) && lote.gramas > 0) {
         weight += lote.gramas;
         weighedRecipes += lote.massas;
@@ -118,6 +122,17 @@
       ovenMinutesPerBatch: ovenCount ? ovenTotal / ovenCount : null,
       latestDate,
     };
+  }
+
+  function sellableUnits(lote) {
+    const montagem = lote.montagem;
+    if (!montagem) return saborKey(lote.sabor) === "ninho com nutella" ? null
+      : isMeasured(lote.biscoitos) && isMeasured(lote.perdas) && lote.perdas <= lote.biscoitos ? lote.biscoitos - lote.perdas : null;
+    const { discos, finalizados, vendaveis, partes_por_unidade } = montagem;
+    if (![discos, finalizados, vendaveis, partes_por_unidade].every(Number.isSafeInteger)
+      || partes_por_unidade < 1 || vendaveis < 0 || finalizados < vendaveis || discos < 0
+      || finalizados > Math.floor(discos / partes_por_unidade)) return null;
+    return vendaveis;
   }
 
   function matches(lote, selecao) {
@@ -186,8 +201,8 @@
       || a.padraoNome.localeCompare(b.padraoNome, "pt-BR"));
   }
 
-  globalThis.DoSimProductionMetrics = Object.freeze({ activeMinutes, summarize });
+  globalThis.DoSimProductionMetrics = Object.freeze({ activeMinutes, summarize, sellableUnits });
   globalThis.DoSimProductionPatterns = Object.freeze({
-    groups, label, matches, SABORES, SALGADO_3_MM, saborKey, flavorLabel, profile, matchesFlavor, flavorsForRecipe,
+    groups, label, matches, SABORES, SALGADO_3_MM, NINHO_RECHEADO, saborKey, flavorLabel, profile, matchesFlavor, flavorsForRecipe,
   });
 })();

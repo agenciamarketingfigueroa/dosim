@@ -33,6 +33,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
   const valorNumerico = campo => form.elements[campo].value === "" ? null : form.elements[campo].valueAsNumber;
   const receitaAtual = () => receitas.find(receita => receita.id === selecao.value);
+  const galeria = document.querySelector("#receitas-galeria");
+  const fotos = globalThis.DoSimFotosProducao.criarMiniaturas();
+  const fotoReceita = globalThis.DoSimFotosProducao.configurar(document.querySelector("#foto-receita"), "receitas");
+  const finalizacao = receita => globalThis.DoSimDirectCosts.recipeFinishing(receita);
+  let lotes = [];
+  let vendoFicha = Boolean(new URLSearchParams(location.search).get("receita"));
+  document.addEventListener("dosim-foto-atualizada", event => {
+    if (event.detail.tipo !== "receitas") return;
+    fotos.invalidar("receitas", event.detail.id);
+    renderizarReceitas();
+  });
 
   let receitas = [];
   let edicao;
@@ -63,12 +74,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderizarCaderno() {
     const receita = receitaAtual();
-    detalhes.hidden = !receita;
+    detalhes.hidden = !receita || !vendoFicha || !painel.hidden;
+    galeria.hidden = vendoFicha || !painel.hidden;
     copiar.disabled = !painel.hidden || !receita?.ingredientes.length;
     renderizarFotos(receita);
     if (!receita) return;
     receitaSelecionada = receita.id;
     texto("receita-titulo", receita.nome);
+    fotoReceita(receita.id);
+    const perfil = globalThis.DoSimProductionPatterns.profile(receita.nome);
+    const amostra = globalThis.DoSimProductionMetrics.summarize(lotes.filter(lote => lote.receita_id === receita.id
+      && globalThis.DoSimProductionPatterns.matchesFlavor(lote, receita.nome)));
+    texto("receita-espessura", perfil ? `${perfil.espessura_mm} mm` : "A informar");
+    texto("receita-rendimento", amostra.yieldPerRecipe == null ? "Rendimento pendente no Diário" : `${quantidades.format(amostra.yieldPerRecipe)} vendáveis por receita equivalente`);
+    const fim = finalizacao(receita);
+    document.querySelector("#receita-finalizacao").hidden = !fim;
+    if (fim) {
+      texto("receita-finalizacao-texto", `${fim.partes_por_unidade} discos/partes por unidade vendável. ${fim.insumo}: ${fim.gramas_por_unidade == null ? "consumo pendente" : `${quantidades.format(fim.gramas_por_unidade)} g por unidade (${fim.estimativa ? "estimativa editável até medição real" : "referência cadastrada"})`}. ${fim.modo || "Aplicar o recheio após o forno. O Diário substitui a referência quando houver medições comparáveis."}`);
+    }
 
     const lista = document.querySelector("#receita-ingredientes-lista");
     lista.replaceChildren();
@@ -153,6 +176,29 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderizarReceitas() {
     selecao.replaceChildren(...receitas.map(receita => new Option(receita.nome, receita.id)));
     if (receitas.some(receita => receita.id === receitaSelecionada)) selecao.value = receitaSelecionada;
+    galeria.replaceChildren(...receitas.map(receita => {
+      const cartao = document.createElement("button");
+      cartao.type = "button";
+      cartao.className = "receita-cartao";
+      const key = globalThis.DoSimProductionPatterns.saborKey(receita.nome);
+      cartao.dataset.sabor = key;
+      const foto = document.createElement("span"); foto.className = "receita-capa"; foto.textContent = "DoSim · Receitas";
+      const acervo = { tradicional: "tradicional-gramas.webp", chocolate: "chocolate-gramas.webp", canela: "canela-gramas.webp",
+        "ninho com nutella": "ninho-com-nutella.webp", ovomaltine: "ovomaltine-gramas.webp", salgado: "biscoito-salgado.webp" };
+      if (acervo[key]) {
+        const img = document.createElement("img"); img.src = `/assets/img/${acervo[key]}`; img.alt = receita.nome; img.loading = "lazy";
+        foto.replaceChildren(img);
+      }
+      const nome = document.createElement("strong"); nome.textContent = receita.nome;
+      cartao.append(foto, nome);
+      fotos.carregar("receitas", receita.id).then(url => {
+        if (!url) return;
+        const img = document.createElement("img"); img.src = url; img.alt = receita.nome; img.loading = "lazy";
+        foto.replaceChildren(img);
+      });
+      cartao.onclick = () => { selecao.value = receita.id; vendoFicha = true; renderizarCaderno(); document.querySelector("#voltar-galeria").focus(); };
+      return cartao;
+    }));
     document.querySelector("#receitas-vazio").hidden = receitas.length > 0 || !painel.hidden;
     renderizarCaderno();
   }
@@ -170,6 +216,14 @@ document.addEventListener("DOMContentLoaded", () => {
     form.elements.nome.setCustomValidity("");
     form.elements.nome.value = receita?.nome ?? "";
     form.elements.modo_preparo.value = receita?.modo_preparo ?? "";
+    const fim = finalizacao(receita);
+    form.elements.tem_finalizacao.checked = Boolean(fim);
+    form.elements.partes_por_unidade.value = fim?.partes_por_unidade ?? 2;
+    form.elements.recheio_insumo.value = fim?.insumo ?? "Nutella";
+    form.elements.recheio_gramas.value = fim?.gramas_por_unidade ?? "";
+    form.elements.recheio_estimativa.checked = fim?.estimativa ?? true;
+    form.elements.finalizacao_modo.value = fim?.modo ?? "";
+    atualizarFinalizacao();
     for (const campo of [...camposTempo, ...camposForno]) form.elements[campo].value = receita?.[campo] ?? "";
     ingredientes.replaceChildren();
     adicionarIngrediente.disabled = false;
@@ -183,6 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!receita) form.elements.oven_minutes_per_batch.value = 32;
     texto("receita-edicao-titulo", receita ? "Editar receita" : "Nova receita");
     painel.hidden = false;
+    detalhes.hidden = galeria.hidden = true;
     fotosIngredientes.hidden = true;
     document.querySelector("#receitas-vazio").hidden = true;
     nova.disabled = editar.disabled = copiar.disabled = selecao.disabled = true;
@@ -203,6 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
     status.textContent = "Carregando receitas…";
     try {
       receitas = await auth.receitas();
+      try { lotes = await auth.producao(); } catch { lotes = []; }
       if (!painel.hidden) fecharFormulario();
       else renderizarReceitas();
       nova.disabled = editar.disabled = false;
@@ -217,6 +273,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   selecao.onchange = renderizarCaderno;
+  document.querySelector("#voltar-galeria").onclick = () => { vendoFicha = false; renderizarCaderno(); galeria.querySelector("button")?.focus(); };
+  function atualizarFinalizacao() {
+    document.querySelector("#finalizacao-campos").disabled = !form.elements.tem_finalizacao.checked;
+    document.querySelector("#finalizacao-campos").hidden = !form.elements.tem_finalizacao.checked;
+  }
+  form.elements.tem_finalizacao.onchange = atualizarFinalizacao;
+  form.elements.nome.addEventListener("change", () => {
+    if (globalThis.DoSimProductionPatterns.saborKey(form.elements.nome.value) === "ninho com nutella" && !form.elements.tem_finalizacao.checked) {
+      form.elements.tem_finalizacao.checked = true;
+      form.elements.partes_por_unidade.value = 2;
+      form.elements.recheio_insumo.value = "Nutella";
+      form.elements.recheio_gramas.value = 7;
+      form.elements.recheio_estimativa.checked = true;
+      atualizarFinalizacao();
+    }
+  });
   ingredienteDaFoto.onchange = atualizarFoto;
   nova.onclick = () => abrirFormulario(null);
   editar.onclick = () => abrirFormulario(receitaAtual());
@@ -267,6 +339,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const valores = {
       receita: edicao.id, anterior: edicao.versao, nome,
       ingredientes: itens, modo_preparo: form.elements.modo_preparo.value.trim(),
+      finalizacao: form.elements.tem_finalizacao.checked ? {
+        partes_por_unidade: valorNumerico("partes_por_unidade"), insumo: form.elements.recheio_insumo.value.trim(),
+        gramas_por_unidade: valorNumerico("recheio_gramas"), estimativa: form.elements.recheio_estimativa.checked,
+        modo: form.elements.finalizacao_modo.value.trim(),
+      } : { ativa: false },
     };
     for (const campo of camposTempo) valores[campo] = valorNumerico(campo);
     const forno = Object.fromEntries(camposForno.map(campo => [campo, valorNumerico(campo)]));
@@ -281,6 +358,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       receitas = await auth.receitas({ ...valores, operacao: tentativa.operacao });
       receitaSelecionada = edicao.id;
+      vendoFicha = true;
       const confirmada = receitas.find(receita => receita.id === edicao.id);
       if (confirmada && itens.some((item, indice) => (item.marca ?? null) !== (confirmada.ingredientes[indice]?.marca ?? null))) {
         edicao.versao = confirmada.versao;

@@ -30,12 +30,13 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=11" defer></script>
-    <script src="/js/direct-costs.js?v=6" defer></script>
-    <script src="/js/fotos-producao.js?v=1" defer></script>
-    <script src="/js/custos-producao.js?v=5" defer></script>
+    <script src="/js/internal-auth.js?v=20261230" defer></script>
+    <script src="/js/production-metrics.js?v=20261230" defer></script>
+    <script src="/js/direct-costs.js?v=20261230" defer></script>
+    <script src="/js/fotos-producao.js?v=20261230" defer></script>
+    <script src="/js/custos-producao.js?v=20261230" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=7" />
+    <link rel="stylesheet" href="/css/receitas.css?v=20261230" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -79,6 +80,7 @@
                       <option value="">Selecione</option><option value="ingrediente">Ingrediente</option>
                       <option value="material">Material de produção</option><option value="embalagem">Embalagem</option>
                     </select></label>
+                  <label class="orders-field"><span>Marca</span><input name="marca" maxlength="80" /></label>
                   <datalist id="nomes-ingredientes"></datalist>
                   <div class="receitas-campos">
                     <label class="orders-field"><span>Quantidade comprada</span>
@@ -126,6 +128,7 @@
                 <div class="receitas-campos">
                   <label class="orders-field"><span>Tempo por fornada (min)</span>
                     <input name="tempo_minutos" type="number" inputmode="decimal" min="0.01" max="999999" step="0.01" /></label>
+                  <label class="orders-field"><span>Preaquecimento por ciclo (min)</span><input name="preheat_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01"  /></label>
                   <label class="orders-field"><span>Último preço do botijão (R$)</span>
                     <input name="preco_botijao" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
                   <label class="orders-field"><span>Capacidade do botijão (kg)</span>
@@ -133,7 +136,10 @@
                   <label class="orders-field"><span>Consumo do forno (g/h)</span>
                     <input name="consumo_g_h" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" /></label>
                 </div>
-                <dl><div><dt>Gás por fornada configurada</dt><dd id="custo-fornada">—</dd></div></dl>
+                <dl><div><dt>Gás por fornada configurada</dt><dd id="custo-fornada">—</dd></div>
+                  <div><dt>Gás por ciclo de preaquecimento</dt><dd id="custo-preaquecimento">—</dd></div>
+                  <div><dt>Gás total: 1 ciclo + 1 fornada</dt><dd id="custo-gas-sessao">—</dd></div></dl>
+                <p class="receitas-nota">Cadastre minutos medidos pela equipe. No Diário, reúna os lotes na mesma sessão e registre novos ciclos quando o forno for desligado e preaquecido novamente.</p>
                 <div><button class="btn btn-primary" type="submit">Salvar parâmetros do forno</button></div>
               </form>
             </details>

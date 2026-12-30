@@ -78,8 +78,9 @@
   }
 
   function consumoPorSabor(receitaId, sabor, gastos, padroes = []) {
-    const { profile, SALGADO_3_MM } = globalThis.DoSimProductionPatterns;
+    const { profile, SALGADO_3_MM, NINHO_RECHEADO, saborKey } = globalThis.DoSimProductionPatterns;
     const registros = gastos.filter(item => item.receita_id === receitaId);
+    if (saborKey(sabor) === "ninho com nutella") return { padraoId: NINHO_RECHEADO, registro: registros.find(item => item.padrao_id === NINHO_RECHEADO) };
     if (profile(sabor)?.grupo === "salgado") {
       return { padraoId: SALGADO_3_MM, registro: registros.find(item => item.padrao_id === SALGADO_3_MM) };
     }
@@ -90,18 +91,78 @@
     return { padraoId: null, registro: base };
   }
 
-  function calcularPorSabor(receita, sabor, lotes, insumos, configuracao, forno) {
+  function calcularPorSabor(receita, sabor, lotes, insumos, configuracao, forno, sessoes = []) {
     const modelo = globalThis.DoSimProductionPatterns;
     const { summarize } = globalThis.DoSimProductionMetrics;
-    const comparaveis = (lotes ?? []).filter(lote => modelo.matchesFlavor(lote, sabor));
+    const finalizacao = recipeFinishing(receita);
+    const comparaveis = (lotes ?? []).filter(lote => modelo.matchesFlavor(lote, sabor)
+      && (finalizacao ? lote.montagem?.partes_por_unidade === finalizacao.partes_por_unidade : !lote.montagem));
     const vinculados = comparaveis.filter(lote => lote.receita_id);
     const usaHistoricoDoSabor = !summarize(vinculados).productionCount;
     const amostra = usaHistoricoDoSabor ? comparaveis : vinculados.filter(lote => lote.receita_id === receita.id);
     const producao = lotes == null ? null : summarize(amostra);
     const tempo = configuracao?.tempo_forno_minutos ?? (modelo.profile(sabor)?.grupo === "salgado" ? null : forno?.tempo_minutos);
-    return { producao, usaHistoricoDoSabor,
-      ...calcular(receita.ingredientes, insumos, configuracao, { ...forno, tempo_minutos: tempo }, producao?.yieldPerRecipe) };
+    // A finalização nunca entra no peso ou custo dos ingredientes da massa.
+    const ingredientes = finalizacao ? receita.ingredientes.filter(item => chave(item.nome) !== chave(finalizacao.insumo)) : receita.ingredientes;
+    const base = calcular(ingredientes, insumos, configuracao, { ...forno, tempo_minutos: tempo }, producao?.yieldPerRecipe);
+    const reais = amostra.filter(lote => summarize([lote]).productionCount && custoValido(lote.montagem?.recheio_gramas)
+      && finalizacao && chave(lote.montagem.insumo ?? (modelo.saborKey(lote.sabor) === "ninho com nutella" ? "Nutella" : "")) === chave(finalizacao.insumo));
+    const vendaveis = reais.reduce((total, lote) => total + globalThis.DoSimProductionMetrics.sellableUnits(lote), 0);
+    const gramasPorUnidade = vendaveis > 0 ? reais.reduce((total, lote) => total + lote.montagem.recheio_gramas, 0) / vendaveis : finalizacao?.gramas_por_unidade;
+    const compra = finalizacao && insumos.find(item => chave(item.nome) === chave(finalizacao.insumo) && item.categoria === "ingrediente");
+    const recheioPorBiscoito = finalizacao ? custoDoInsumo({ quantidade: gramasPorUnidade, unidade: "g" }, compra) : 0;
+    const gas = productionGas(amostra, lotes ?? [], sessoes, forno, configuracao, base.gasPorReceita);
+    const massaPorReceita = somarCustos([base.ingredientesPorReceita, base.materiaisPorReceita, gas.total]);
+    const massaPorBiscoito = quantidadeValida(producao?.yieldPerRecipe) && massaPorReceita != null ? massaPorReceita / producao.yieldPerRecipe : null;
+    const semEmbalagem = somarCustos([massaPorBiscoito, recheioPorBiscoito]);
+    return { ...base, producao, usaHistoricoDoSabor, massaPorBiscoito, recheioPorBiscoito, gramasPorUnidade,
+      recheioEstimado: !vendaveis && finalizacao?.estimativa !== false, gas, gasPorReceita: gas.total,
+      porReceita: somarCustos([massaPorReceita, quantidadeValida(producao?.yieldPerRecipe) && recheioPorBiscoito != null ? recheioPorBiscoito * producao.yieldPerRecipe : finalizacao ? null : 0]),
+      porBiscoitoSemEmbalagem: semEmbalagem, porBiscoito: somarCustos([semEmbalagem, base.embalagemPorBiscoito]) };
   }
 
-  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, calcularPorSabor, consumoPorSabor, custoFornada, chaveInsumo: chave });
+  function recipeFinishing(receita) {
+    if (receita?.finalizacao !== undefined && receita.finalizacao !== null) return receita.finalizacao.ativa === false ? null : receita.finalizacao;
+    return globalThis.DoSimProductionPatterns.saborKey(receita?.nome) === "ninho com nutella"
+      ? { partes_por_unidade: 2, insumo: "Nutella", gramas_por_unidade: 7, estimativa: true } : null;
+  }
+
+  function gasMinutes(forno, minutos) {
+    return minutos === 0 ? 0 : custoFornada({ ...forno, tempo_minutos: minutos });
+  }
+
+  function productionGas(amostra, todos, sessoes, forno, configuracao, fallback) {
+    const concluidos = amostra.filter(lote => globalThis.DoSimProductionMetrics.summarize([lote]).productionCount);
+    const comSessao = concluidos.filter(lote => lote.gas?.sessao_id);
+    if (comSessao.length) {
+      let aquecimento = 0, assar = 0, receitas = 0, minutosPre = 0, minutosForno = 0, estimado = false;
+      if (comSessao.length !== concluidos.length) return { total: null, pre: null, forno: null, estimado: false };
+      for (const lote of comSessao) {
+        const sessao = sessoes.find(item => item.id === lote.gas.sessao_id);
+        const relacionados = todos.filter(item => item.gas?.sessao_id === lote.gas.sessao_id);
+        const duracao = item => quantidadeValida(item.gas?.fornadas) && custoValido(item.oven_minutes_per_batch) ? item.gas.fornadas * item.oven_minutes_per_batch : null;
+        const totalMinutos = somarCustos(relacionados.map(duracao));
+        const minutos = duracao(lote);
+        if (!sessao || !quantidadeValida(totalMinutos) || minutos == null || !custoValido(sessao.preheat_minutes)) return { total: null, pre: null, forno: null, estimado: false };
+        const parcela = sessao.preheat_minutes * sessao.ciclos * minutos / totalMinutos;
+        const pre = gasMinutes(forno, parcela), custo = gasMinutes(forno, minutos);
+        if (pre == null || custo == null) return { total: null, pre: null, forno: null, estimado: false };
+        aquecimento += pre; assar += custo; receitas += lote.massas;
+        minutosPre += parcela; minutosForno += minutos; estimado ||= sessao.estimativa;
+      }
+      return { total: (aquecimento + assar) / receitas, pre: aquecimento / receitas, forno: assar / receitas,
+        minutosPre: minutosPre / receitas, minutosForno: minutosForno / receitas, estimado };
+    }
+    if (configuracao?.fornadas_por_receita === 0) return { total: 0, pre: 0, forno: 0, estimado: true };
+    const precoPre = custoValido(forno?.preheat_minutes) ? gasMinutes(forno, forno.preheat_minutes) : null;
+    const pre = precoPre != null && quantidadeValida(configuracao?.receitas_por_sessao)
+      ? precoPre / configuracao.receitas_por_sessao : null;
+    // Chamadas históricas sem esse parâmetro continuam compatíveis.
+    const aquecimento = forno && !Object.hasOwn(forno, "preheat_minutes") ? 0 : pre;
+    return { total: somarCustos([fallback, aquecimento]), pre: aquecimento, forno: fallback,
+      minutosPre: aquecimento == null ? null : forno.preheat_minutes / configuracao?.receitas_por_sessao,
+      minutosForno: configuracao?.fornadas_por_receita * (configuracao?.tempo_forno_minutos ?? forno?.tempo_minutos), estimado: true };
+  }
+
+  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, calcularPorSabor, consumoPorSabor, custoFornada, recipeFinishing, productionGas, chaveInsumo: chave });
 })();

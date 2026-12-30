@@ -9,9 +9,16 @@ create table if not exists dosim_private.insumos (
   unidade text not null check (unidade in ('g', 'kg', 'ml', 'l', 'un', 'cm', 'm')),
   preco numeric check (preco between 0 and 999999 and preco = round(preco, 4))
 );
+alter table dosim_private.insumos add column if not exists marca text check (length(marca) <= 80);
 create unique index if not exists insumos_nome_unique on dosim_private.insumos (lower(nome));
 alter table dosim_private.insumos enable row level security;
 alter table dosim_private.insumos add column if not exists categoria text check (categoria in ('ingrediente', 'material', 'embalagem'));
+
+-- Preço pago e peso do pote devem ser preenchidos pela equipe.
+insert into dosim_private.insumos (id, nome, versao, unidade, categoria)
+select gen_random_uuid(), 'Nutella', gen_random_uuid(), 'g', 'ingrediente'
+where not exists (select 1 from dosim_private.insumos where lower(nome) = 'nutella')
+on conflict do nothing;
 
 create table if not exists dosim_private.custos_producao (
   receita_id uuid primary key references dosim_private.receitas(id),
@@ -41,13 +48,33 @@ create table if not exists dosim_private.forno (
   consumo_g_h numeric check (consumo_g_h > 0 and consumo_g_h <= 999999 and consumo_g_h = round(consumo_g_h, 4))
 );
 alter table dosim_private.forno enable row level security;
+alter table dosim_private.forno add column if not exists preheat_minutes numeric check (preheat_minutes between 0 and 999999);
 insert into dosim_private.forno (versao, tempo_minutos, preco_botijao)
   values (gen_random_uuid(), 32, 132) on conflict (unico) do nothing;
 
+create table if not exists dosim_private.insumos_historico (
+  id bigint generated always as identity primary key, insumo_id uuid not null,
+  registrado_em timestamptz not null default now(), dados jsonb not null
+);
+alter table dosim_private.insumos_historico enable row level security;
+create or replace function dosim_private.historico_insumo() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' then
+    insert into dosim_private.insumos_historico(insumo_id, dados) values (old.id, to_jsonb(old));
+  end if;
+  return new;
+end;
+$$;
+revoke all on function dosim_private.historico_insumo() from public,anon,authenticated;
+drop trigger if exists guardar_historico_insumo on dosim_private.insumos;
+create trigger guardar_historico_insumo before update on dosim_private.insumos for each row execute function dosim_private.historico_insumo();
+
 drop function if exists public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric);
+drop function if exists public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text);
 create or replace function public.dosim_insumos(
   insumo uuid default null, operacao uuid default null, anterior uuid default null, nome text default null,
-  quantidade numeric default null, unidade text default null, preco numeric default null, categoria text default null
+  quantidade numeric default null, unidade text default null, preco numeric default null, categoria text default null, marca text default null
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   versao_atual uuid;
@@ -65,11 +92,12 @@ begin
       end if;
       if nullif(trim(nome), '') is null then raise exception 'Informe o nome do insumo'; end if;
       begin
-        insert into dosim_private.insumos as i (id, nome, versao, quantidade, unidade, preco, categoria)
-        values (insumo, trim($4), operacao, $5, $6, $7, $8)
+        insert into dosim_private.insumos as i (id, nome, versao, quantidade, unidade, preco, categoria, marca)
+        values (insumo, trim($4), operacao, $5, $6, $7, $8, nullif(trim($9), ''))
         on conflict (id) do update set nome = excluded.nome, versao = excluded.versao,
           quantidade = excluded.quantidade, unidade = excluded.unidade, preco = excluded.preco,
-          categoria = coalesce(excluded.categoria, i.categoria);
+          categoria = coalesce(excluded.categoria, i.categoria),
+          marca = case when $9 is null then i.marca else excluded.marca end;
       exception when unique_violation then
         raise sqlstate 'PT409' using message = 'Já existe um insumo com esse nome';
       end;
@@ -110,6 +138,11 @@ begin
         raise sqlstate 'PT409' using message = 'Os custos mudaram em outro aparelho';
       end if;
       if configuracao is not null then
+        if coalesce(jsonb_typeof(configuracao->'receitas_por_sessao'), 'null') not in ('null', 'number')
+          or (configuracao->>'receitas_por_sessao')::numeric <= 0
+          or (configuracao->>'receitas_por_sessao')::numeric > 999999 then
+          raise exception 'Quantidade de receitas por sessão inválida';
+        end if;
         if jsonb_typeof(configuracao) <> 'object'
            or coalesce(jsonb_typeof(configuracao->'fornadas_por_receita'), 'null') not in ('null', 'number')
            or coalesce(jsonb_typeof(configuracao->'materiais'), 'null') not in ('null', 'array')
@@ -191,9 +224,10 @@ begin
 end;
 $$;
 
+drop function if exists public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric);
 create or replace function public.dosim_forno(
   operacao uuid default null, anterior uuid default null, tempo_minutos numeric default null,
-  preco_botijao numeric default null, capacidade_kg numeric default null, consumo_g_h numeric default null
+  preco_botijao numeric default null, capacidade_kg numeric default null, consumo_g_h numeric default null, preheat_minutes numeric default null, preaquecimento_informado boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.forno%rowtype;
@@ -208,18 +242,19 @@ begin
         raise sqlstate 'PT409' using message = 'O forno foi atualizado em outro aparelho';
       end if;
       update dosim_private.forno f set versao = operacao, tempo_minutos = $3,
-        preco_botijao = $4, capacidade_kg = $5, consumo_g_h = $6 where f.unico;
+        preco_botijao = $4, capacidade_kg = $5, consumo_g_h = $6,
+        preheat_minutes = case when $8 then $7 else f.preheat_minutes end where f.unico;
     end if;
   end if;
   return (select to_jsonb(f) - 'unico' from dosim_private.forno f where f.unico);
 end;
 $$;
 
-revoke all on function public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text) from public,anon;
-grant execute on function public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text) to authenticated;
+revoke all on function public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text,text) from public,anon;
+grant execute on function public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text,text) to authenticated;
 revoke all on function public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb,uuid) from public,anon;
 grant execute on function public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb,uuid) to authenticated;
-revoke all on function public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric) from public,anon;
-grant execute on function public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric) to authenticated;
+revoke all on function public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric,numeric,boolean) from public,anon;
+grant execute on function public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric,numeric,boolean) to authenticated;
 notify pgrst, 'reload schema';
 commit;

@@ -30,12 +30,12 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=11" defer></script>
-    <script src="/js/production-metrics.js?v=3" defer></script>
-    <script src="/js/direct-costs.js?v=6" defer></script>
-    <script src="/js/precificacao.js?v=1" defer></script>
+    <script src="/js/internal-auth.js?v=20261230" defer></script>
+    <script src="/js/production-metrics.js?v=20261230" defer></script>
+    <script src="/js/direct-costs.js?v=20261230" defer></script>
+    <script src="/js/precificacao.js?v=20261230" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=7" />
+    <link rel="stylesheet" href="/css/receitas.css?v=20261230" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -91,7 +91,13 @@
                 <details>
                   <summary>Componentes do custo</summary>
                   <dl>
-                    <div><dt>Ingredientes por receita</dt><dd id="custo-ingredientes">—</dd></div>
+                    <div><dt>Massa: ingredientes por receita</dt><dd id="custo-ingredientes">—</dd></div>
+                    <div><dt>Massa + materiais + gás por vendável</dt><dd id="custo-massa">—</dd></div>
+                    <div><dt>Recheio por vendável</dt><dd id="custo-recheio">—</dd></div>
+                    <div><dt>Referência do recheio</dt><dd id="recheio-referencia">—</dd></div>
+                    <div><dt>Preaquecimento por receita</dt><dd id="gas-pre">—</dd></div>
+                    <div><dt>Forno por receita</dt><dd id="gas-forno">—</dd></div>
+                    <div><dt>Origem do gás</dt><dd id="gas-origem">—</dd></div>
                     <div><dt>Materiais por receita</dt><dd id="custo-materiais">—</dd></div>
                     <div><dt>Gás por receita</dt><dd id="custo-gas">—</dd></div>
                     <div><dt>Embalagem por biscoito</dt><dd id="custo-embalagem">—</dd></div>
@@ -126,6 +132,8 @@
                   <label class="orders-field"><span>Tempo de forno medido (min por fornada)</span>
                     <input name="tempo_forno_minutos" type="number" inputmode="decimal" min="0.01" max="999999" step="0.01" /></label>
                 </div>
+                <label class="orders-field"><span>Receitas equivalentes atendidas por um ciclo de preaquecimento (estimativa)</span><input name="receitas_por_sessao" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001"  /></label>
+                <p class="receitas-nota">As sessões reais vinculadas no Diário substituem esta estimativa quando a amostra estiver completa.</p>
                 <p class="receitas-nota">Informe a parcela de fornada usada pela receita. Use 0 se a produção dispensar gás.</p>
                 <fieldset class="custos-materiais">
                   <legend>Materiais por receita</legend>

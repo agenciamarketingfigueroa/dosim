@@ -55,6 +55,64 @@ document.addEventListener("DOMContentLoaded", async () => {
   let modoEdicao = "lote";
   let receitas;
   let edicao, id, tentativa, ocupado = false;
+  let sessoes = [];
+  const montagemCampos = document.querySelector("#lote-montagem");
+  const gasCampos = document.querySelector("#lote-gas");
+  const sessaoForm = document.querySelector("#sessao-forno-form");
+  let sessaoTentativa;
+
+  function atualizarMontagem() {
+    const recheado = classificacoes.saborKey(sabor.value) === "ninho com nutella" || form.elements.receita_recheada.checked;
+    if (classificacoes.saborKey(sabor.value) === "ninho com nutella" && !form.elements.recheio_insumo.value) form.elements.recheio_insumo.value = "Nutella";
+    form.elements.biscoitos.closest("label").querySelector("span").textContent = recheado ? "Discos cortados antes das perdas (opcional)" : "Biscoitos cortados (opcional)";
+    form.elements.perdas.closest("label").querySelector("span").textContent = recheado ? "Perdas de discos no corte/forno (opcional)" : "Perdas em unidades (opcional)";
+    montagemCampos.hidden = montagemCampos.disabled = modoEdicao !== "lote" || !recheado;
+    form.elements.receita_recheada.closest("label").hidden = modoEdicao !== "lote";
+    form.elements.receita_recheada.disabled = modoEdicao !== "lote";
+    const d = form.elements.discos.valueAsNumber, p = form.elements.partes_por_unidade.valueAsNumber;
+    const final = form.elements.finalizados.valueAsNumber, v = form.elements.vendaveis.valueAsNumber;
+    document.querySelector("#montagem-capacidade").textContent = Number.isFinite(d) && p > 0
+      ? `Capacidade de montagem: até ${Math.floor(d / p)} unidades. ${Number.isFinite(final) && Number.isFinite(v) ? `Perdas de montagem/finalização: ${final - v}.` : "Rendimento pendente até informar os vendáveis."}` : "Informe os discos aproveitáveis para consultar a capacidade.";
+  }
+
+  function prepararSessoes() {
+    const selecionada = form.elements.sessao_id.value;
+    form.elements.sessao_id.replaceChildren(new Option("Sem sessão registrada", ""), ...sessoes.map(s => new Option(s.nome, s.id)));
+    form.elements.sessao_id.value = selecionada;
+    const editada = sessaoForm.elements.sessao.value;
+    sessaoForm.elements.sessao.replaceChildren(new Option("Nova sessão", ""), ...sessoes.map(s => new Option(s.nome, s.id)));
+    sessaoForm.elements.sessao.value = editada;
+  }
+  sessaoForm.elements.sessao.onchange = () => {
+    const atual = sessoes.find(s => s.id === sessaoForm.elements.sessao.value);
+    sessaoForm.elements.nome.value = atual?.nome ?? "";
+    sessaoForm.elements.ciclos.value = atual?.ciclos ?? 1;
+    sessaoForm.elements.preheat_minutes.value = atual?.preheat_minutes ?? "";
+    sessaoForm.elements.estimativa.checked = atual?.estimativa ?? false;
+    sessaoForm.elements.preheat_minutes.disabled = sessaoForm.elements.estimativa.checked;
+    sessaoTentativa = null;
+  };
+  sessaoForm.elements.estimativa.onchange = () => { sessaoForm.elements.preheat_minutes.disabled = sessaoForm.elements.estimativa.checked; };
+  sessaoForm.onsubmit = async event => {
+    event.preventDefault();
+    if (sessaoForm.inert) return;
+    const atual = sessoes.find(s => s.id === sessaoForm.elements.sessao.value);
+    const dados = { nome: sessaoForm.elements.nome.value.trim(), ciclos: sessaoForm.elements.ciclos.valueAsNumber,
+      preheat_minutes: sessaoForm.elements.preheat_minutes.value === "" ? null : sessaoForm.elements.preheat_minutes.valueAsNumber,
+      estimativa: sessaoForm.elements.estimativa.checked, anterior: atual?.versao ?? null };
+    const assinatura = JSON.stringify(dados);
+    if (sessaoTentativa?.assinatura !== assinatura) sessaoTentativa = { assinatura, sessao: atual?.id ?? crypto.randomUUID(), operacao: crypto.randomUUID() };
+    sessaoForm.inert = true;
+    try {
+      sessoes = await auth.sessoesForno({ ...dados, sessao: sessaoTentativa.sessao, operacao: sessaoTentativa.operacao });
+      prepararSessoes();
+      sessaoForm.elements.sessao.value = sessaoTentativa.sessao;
+      sessaoForm.elements.sessao.onchange();
+      document.querySelector("#sessao-status").textContent = "Sessão salva. Vincule os lotes atendidos no cadastro de cada lote.";
+      renderizar(lotesAtuais);
+    } catch (erro) { document.querySelector("#sessao-status").textContent = erro.message; }
+    finally { sessaoForm.inert = false; }
+  };
 
   function prepararReceita(vinculo = "") {
     const opcoes = [new Option("Sem receita vinculada", "")];
@@ -82,8 +140,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const perfil = classificacoes.profile(sabor.value);
     const espessuraMantida = perfil && classificacoes.saborKey(edicao?.sabor) === classificacoes.saborKey(sabor.value);
     const texto = espessuraMantida ? `Espessura do lote · ${rotuloEspessura(edicao)}`
-      : perfil ? `Espessura pelo sabor · ${perfil.espessura_mm} mm` : "Salgado usa 3 mm. Os demais sabores usam 6 mm.";
+      : perfil ? `Espessura pelo sabor · ${perfil.espessura_mm} mm` : "Salgado e Ninho com Nutella usam discos de 3 mm. Os demais sabores usam 6 mm.";
     if (espessuraPeloSabor.textContent !== texto) espessuraPeloSabor.textContent = texto;
+    atualizarMontagem();
   }
 
   function mostrarReceita(rotulo) {
@@ -103,7 +162,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelector("#vendaveis-amostra").textContent = formatoNumero(dados?.sellableCount);
     amostra.textContent = !perfil ? "Selecione um sabor para consultar seu rendimento."
       : dados.latestDate ? `Última produção concluída da amostra em ${dataBr(dados.latestDate)}.`
-      : "Aguardando primeira produção";
+      : "Rendimento pendente: registre a contagem final vendável de uma produção comparável.";
     const chave = classificacoes.saborKey(nomeSabor);
     const antigos = lotesAtuais.filter(lote => classificacoes.saborKey(lote.sabor) === chave && espessuraHistorica(lote)).length;
     historicoEspessura.hidden = !antigos;
@@ -156,6 +215,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     id = lote?.id || crypto.randomUUID();
     tentativa = null;
     form.reset();
+    form.elements.receita_recheada.checked = Boolean(lote?.montagem);
+    form.elements.partes_por_unidade.value = lote?.montagem?.partes_por_unidade ?? 2;
+    for (const campo of ["discos", "finalizados", "vendaveis"]) form.elements[campo].value = lote?.montagem?.[campo] ?? "";
+    form.elements.recheio_gramas.value = lote?.montagem?.recheio_gramas ?? "";
+    form.elements.recheio_insumo.value = lote?.montagem?.insumo ?? "";
+    form.elements.sessao_id.value = lote?.gas?.sessao_id ?? "";
+    form.elements.fornadas_reais.value = lote?.gas?.fornadas ?? "";
+    gasCampos.hidden = gasCampos.disabled = modo === "receita";
     dadosLote.hidden = dadosLote.disabled = modo !== "lote";
     receitaLote.hidden = receitaLote.disabled = modo !== "receita";
     temposLote.hidden = temposLote.disabled = modo === "receita";
@@ -261,7 +328,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let totalPerdas = 0;
     for (const lote of lotes) {
       const aguardaCorte = lote.biscoitos == null;
-      const incompleto = aguardaCorte || lote.corte_parcial || lote.perdas == null;
+      const incompleto = lote.corte_parcial || metricas.sellableUnits(lote) == null;
       totalPerdas += lote.perdas ?? 0;
       const linha = modelo.content.firstElementChild.cloneNode(true);
       linha.querySelector("h3").textContent = lote.sabor || "Sabor a definir";
@@ -280,6 +347,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       const ausente = lote.dados_perdidos ? "Sem registro" : "A informar";
       linha.querySelector(".lote-corte").textContent = aguardaCorte ? ausente : numero.format(lote.biscoitos);
       linha.querySelector(".lote-perdas").textContent = lote.perdas == null ? ausente : numero.format(lote.perdas);
+      if (lote.montagem) {
+        const info = linha.querySelector(".lote-montagem");
+        info.hidden = false;
+        info.textContent = `Montagem: ${formatoNumero(lote.montagem.discos)} discos aproveitáveis · ${formatoNumero(lote.montagem.finalizados)} finalizados · ${metricas.sellableUnits(lote) == null ? "Rendimento pendente" : `${formatoNumero(lote.montagem.vendaveis)} vendáveis`} · Recheio real: ${formatoNumero(lote.montagem.recheio_gramas)} g`;
+        if (lote.montagem.finalizados != null && lote.montagem.vendaveis != null) info.append(` · Perdas da montagem: ${lote.montagem.finalizados - lote.montagem.vendaveis}`);
+      }
+      if (lote.gas?.sessao_id) {
+        const sessao = sessoes.find(s => s.id === lote.gas.sessao_id);
+        const info = linha.querySelector(".lote-gas"); info.hidden = false;
+        info.textContent = `Gás: ${sessao?.nome ?? "Sessão indisponível"} · ${formatoNumero(lote.gas.fornadas)} fornadas · Preaquecimento: ${formatoNumero(sessao?.preheat_minutes)} min × ${sessao?.ciclos ?? "—"} ciclos (${sessao?.estimativa ? "estimativa cadastrada" : "medição real"}). Rateado entre os lotes da sessão.`;
+      }
       if (lote.corte_parcial && !aguardaCorte) linha.querySelector(".lote-corte").append(" (parcial)");
       for (const campo of linha.querySelectorAll("[data-tempo]")) campo.textContent = minutos(lote[campo.dataset.tempo]);
       linha.querySelector(".lote-tempo-ativo").textContent = "Trabalho ativo total · " + minutos(metricas.activeMinutes(lote));
@@ -364,6 +442,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   form.oninput = event => {
     event.target.setCustomValidity("");
     if (event.target === sabor) mostrarEspessura();
+    atualizarMontagem();
   };
   filtroSabor.onchange = mostrarIndicadores;
   novo.onclick = () => abrirFormulario(null, form.elements.data_producao);
@@ -383,7 +462,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const mesmoSabor = edicao && classificacoes.saborKey(informado) === classificacoes.saborKey(edicao.sabor);
     const nomeSabor = mesmoSabor ? edicao.sabor : classificacoes.flavorLabel(informado);
+    let montagem = null;
+    if (!montagemCampos.disabled) {
+      const ler = campo => form.elements[campo].value === "" ? null : form.elements[campo].valueAsNumber;
+      montagem = { insumo: form.elements.recheio_insumo.value.trim(), partes_por_unidade: ler("partes_por_unidade"), discos: ler("discos"), finalizados: ler("finalizados"), vendaveis: ler("vendaveis"), recheio_gramas: ler("recheio_gramas") };
+      if (montagem.vendaveis != null && metricas.sellableUnits({ montagem }) == null
+        || montagem.finalizados != null && montagem.discos != null && montagem.finalizados > Math.floor(montagem.discos / montagem.partes_por_unidade)) {
+        form.elements.vendaveis.setCustomValidity("Revise a montagem: os finalizados não podem exceder a capacidade dos discos, e os vendáveis não podem exceder os finalizados.");
+        form.elements.vendaveis.reportValidity(); return null;
+      }
+    }
     return {
+      montagem, montagem_informada: true,
       data_producao: form.elements.data_producao.value, sabor: nomeSabor, massas, gramas,
       biscoitos: form.elements.biscoitos.value === "" ? null : form.elements.biscoitos.valueAsNumber,
       corte_parcial: form.elements.corte_parcial.checked, observacao: form.elements.observacao.value.trim(),
@@ -414,6 +504,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const valores = {
       lote: id, anterior: edicao?.versao || null, ...dados, ...tempos,
     };
+    if (!gasCampos.disabled) Object.assign(valores, { gas_informado: true, gas: {
+      sessao_id: form.elements.sessao_id.value || null,
+      fornadas: form.elements.fornadas_reais.value === "" ? null : form.elements.fornadas_reais.valueAsNumber,
+    } });
     const assinatura = JSON.stringify(valores);
     if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
     ocupado = form.inert = true;
@@ -435,6 +529,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   carregarReceitas();
   status.textContent = "Carregando diário…";
   try {
+    try { sessoes = await auth.sessoesForno(); prepararSessoes(); }
+    catch (erro) { document.querySelector("#sessao-status").textContent = erro.message; }
     renderizar(await auth.producao());
     salvar.disabled = novo.disabled = false;
     status.textContent = "";

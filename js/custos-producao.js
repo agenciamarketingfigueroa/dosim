@@ -14,7 +14,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const selecionarFoto = globalThis.DoSimFotosProducao.configurar(document.querySelector("#foto-insumo"), "insumos");
   const status = document.querySelector("#custos-status");
   const recarregar = document.querySelector("#recarregar-custos");
-  const camposForno = ["tempo_minutos", "preco_botijao", "capacidade_kg", "consumo_g_h"];
+  const camposForno = ["tempo_minutos", "preco_botijao", "capacidade_kg", "consumo_g_h", "preheat_minutes"];
+  const fotos = globalThis.DoSimFotosProducao.criarMiniaturas();
   const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 });
   const quantidades = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
   const custo = valor => valor == null ? "Pendente de preenchimento" : reais.format(valor);
@@ -27,6 +28,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let insumoInicial = new URLSearchParams(location.search).get("insumo");
   let catalogo = new Map();
   let ocupado = false;
+  document.addEventListener("dosim-foto-atualizada", event => {
+    if (event.detail.tipo !== "insumos") return;
+    fotos.invalidar("insumos", event.detail.id);
+    renderizarCatalogo();
+  });
 
   function definirOcupado(valor) {
     ocupado = valor;
@@ -43,8 +49,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function descreverCompra(compra) {
     if (!compra) return "Preço a cadastrar";
-    if (!compraCompleta(compra)) return "Compra incompleta";
-    return `${quantidades.format(compra.quantidade)} ${compra.unidade} · ${reais.format(compra.preco)}`;
+    const quantidade = compra.quantidade > 0 ? `${quantidades.format(compra.quantidade)} ${compra.unidade}` : "Quantidade pendente";
+    const preco = compra.preco == null ? "Preço pendente" : `Último preço: ${reais.format(compra.preco)}`;
+    const fatores = { kg: [1000, "g"], l: [1000, "ml"] };
+    const [fator, unidade] = fatores[compra.unidade] ?? [1, compra.unidade];
+    const unitario = compraCompleta(compra) ? `${reais.format(compra.preco / (compra.quantidade * fator))}/${unidade}` : "Custo por medida pendente";
+    return `${quantidade} · ${preco} · ${unitario}`;
   }
 
   function contarReceitas(total) {
@@ -54,7 +64,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function montarCatalogo() {
     catalogo = new Map((insumos ?? []).map(compra => [chave(compra.nome), { nome: compra.nome, compra, receitas: new Set() }]));
     for (const receita of receitas ?? []) {
-      for (const { nome } of receita.ingredientes) {
+      const finalizacao = modeloCustos.recipeFinishing(receita);
+      for (const { nome } of [...receita.ingredientes, ...(finalizacao ? [{ nome: finalizacao.insumo }] : [])]) {
         const codigo = chave(nome);
         if (!catalogo.has(codigo)) catalogo.set(codigo, { nome, receitas: new Set() });
         catalogo.get(codigo).receitas.add(receita.id);
@@ -76,21 +87,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderizarCatalogo() {
     const filtro = chave(buscaInsumo.value);
-    const entradas = insumos ? [...catalogo.entries()].filter(([codigo]) => codigo.includes(filtro)).map(([, entrada]) => entrada) : [];
+    const entradas = insumos ? [...catalogo.entries()].filter(([codigo, entrada]) => `${codigo} ${chave(entrada.compra?.marca ?? "")}`.includes(filtro)).map(([, entrada]) => entrada) : [];
     entradas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     listaInsumos.replaceChildren(...entradas.map(entrada => {
       const linha = document.createElement("li");
       const detalhes = document.createElement("div");
       const nome = document.createElement("strong");
+      const miniatura = fotos.botao("insumos", entrada.compra?.id, entrada.nome, () => abrirInsumo(entrada));
       const uso = document.createElement("p");
       const compra = document.createElement("p");
-      nome.textContent = entrada.nome;
+      nome.textContent = `${entrada.nome} · ${entrada.compra?.marca || "Marca pendente"}`;
       uso.className = "receitas-nota";
       const categoria = categorias[entrada.compra?.categoria] ?? (entrada.receitas.size ? "Ingrediente" : "Categoria a informar");
       uso.textContent = [categoria, contarReceitas(entrada.receitas.size)].filter(Boolean).join(" · ");
       compra.textContent = descreverCompra(entrada.compra);
       detalhes.append(nome, uso);
-      linha.append(detalhes, compra, botaoDeCompra(entrada));
+      linha.append(miniatura, detalhes, compra, botaoDeCompra(entrada));
       return linha;
     }));
     texto("insumos-estado", !insumos ? "Os preços de compra estão indisponíveis."
@@ -103,6 +115,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function mostrarCustoDoForno() {
     texto("custo-fornada", custo(modeloCustos.custoFornada(forno)));
+    const pre = forno?.preheat_minutes === 0 ? 0 : forno?.preheat_minutes == null ? null : modeloCustos.custoFornada({ ...forno, tempo_minutos: forno.preheat_minutes });
+    const assar = modeloCustos.custoFornada(forno);
+    texto("custo-preaquecimento", custo(pre));
+    texto("custo-gas-sessao", custo(pre != null && assar != null ? pre + assar : null));
   }
 
   function abrirInsumo(entrada) {
@@ -113,6 +129,7 @@ document.addEventListener("DOMContentLoaded", () => {
     statusInsumo.textContent = "";
     formInsumo.elements.nome.setCustomValidity("");
     formInsumo.elements.nome.value = entrada?.nome ?? "";
+    formInsumo.elements.marca.value = insumoEmEdicao?.marca ?? "";
     formInsumo.elements.categoria.value = insumoEmEdicao?.categoria ?? (entrada?.receitas.size ? "ingrediente" : "");
     for (const campo of ["quantidade", "unidade", "preco"]) formInsumo.elements[campo].value = insumoEmEdicao?.[campo] ?? "";
     texto("insumo-editor-titulo", entrada?.nome ?? "Novo insumo");
@@ -193,6 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gravar(auth.insumos, {
       insumo: idInsumo, anterior: insumoEmEdicao?.versao ?? null, nome,
       unidade: formInsumo.elements.unidade.value, categoria: formInsumo.elements.categoria.value,
+      marca: formInsumo.elements.marca.value.trim(),
       quantidade: numero(formInsumo.elements.quantidade), preco: numero(formInsumo.elements.preco),
     }, lista => {
       insumos = lista;
@@ -205,7 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
   formForno.onsubmit = event => {
     event.preventDefault();
     if (ocupado || !forno) return;
-    const valores = { anterior: forno.versao };
+    const valores = { anterior: forno.versao, preaquecimento_informado: true };
     for (const campo of camposForno) valores[campo] = numero(formForno.elements[campo]);
     gravar(auth.forno, valores, atual => { forno = atual; });
   };

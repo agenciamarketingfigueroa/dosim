@@ -14,6 +14,10 @@ insert into dosim_private.padroes_producao (id, nome, grupo, espessura_mm)
 values ('8f2b7341-bd27-4342-9058-304e84f35303', 'Salgado 3 mm', 'salgado', 3)
 on conflict (id) do nothing;
 
+insert into dosim_private.padroes_producao (id, nome, grupo, espessura_mm, formato)
+values ('8f2b7341-bd27-4342-9058-304e84f35304', 'Ninho com Nutella recheado', 'doce', 3, 'Dois discos por unidade vendável')
+on conflict (id) do nothing;
+
 create or replace function public.dosim_padroes_producao(
   padrao uuid default null, nome text default null, grupo text default null,
   espessura_mm numeric default null, formato text default null

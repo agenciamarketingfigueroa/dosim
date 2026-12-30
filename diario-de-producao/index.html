@@ -30,11 +30,11 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=11" defer></script>
-    <script src="/js/production-metrics.js?v=3" defer></script>
-    <script src="/js/producao.js?v=15" defer></script>
+    <script src="/js/internal-auth.js?v=20261230" defer></script>
+    <script src="/js/production-metrics.js?v=20261230" defer></script>
+    <script src="/js/producao.js?v=20261230" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/producao.css?v=8" />
+    <link rel="stylesheet" href="/css/producao.css?v=20261230" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -76,6 +76,20 @@
                 </div>
                 <label class="diario-parcial"><input name="corte_parcial" type="checkbox" /> Ainda há massa para cortar (corte parcial)</label>
               </fieldset>
+              <fieldset id="lote-montagem" class="producao-tempos" hidden disabled>
+                <legend>Montagem e recheio após o forno</legend>
+                <p>Discos aproveitáveis são partes; o rendimento usa apenas a contagem final vendável. Deixe a contagem final vazia enquanto estiver pendente.</p>
+                <div class="producao-campos">
+                  <label class="orders-field"><span>Insumo do recheio</span><input name="recheio_insumo" maxlength="80" required /></label>
+                  <label class="orders-field"><span>Partes por unidade vendável</span><input name="partes_por_unidade" type="number" inputmode="numeric" min="1" max="999" step="1" required /></label>
+                  <label class="orders-field"><span>Discos/partes aproveitáveis</span><input name="discos" type="number" inputmode="decimal" min="0" max="999999" step="1"  /></label>
+                  <label class="orders-field"><span>Recheados finalizados (incluindo perdas)</span><input name="finalizados" type="number" inputmode="decimal" min="0" max="999999" step="1"  /></label>
+                  <label class="orders-field"><span>Recheados vendáveis após perdas</span><input name="vendaveis" type="number" inputmode="decimal" min="0" max="999999" step="1"  /></label>
+                  <label class="orders-field"><span>Recheio real consumido no lote (g)</span><input name="recheio_gramas" type="number" inputmode="decimal" min="0" max="999999" step="0.0001"  /></label>
+                </div>
+                <p id="montagem-capacidade" aria-live="polite"></p>
+              </fieldset>
+              <label class="diario-parcial"><input name="receita_recheada" type="checkbox" /> Receita com montagem/recheio</label>
               <fieldset class="producao-tempos" id="lote-receita" hidden disabled>
                 <legend>Receita do caderninho</legend>
                 <label class="orders-field"><span>Receita vinculada (opcional)</span>
@@ -97,6 +111,12 @@
                     <small id="forno-ajuda">Padrão de 32 min nos lotes novos. Ajuste ou limpe o campo conforme a produção.</small></label>
                 </div>
               </fieldset>
+              <fieldset id="lote-gas" class="producao-tempos"><legend>Gás e sessão de produção</legend>
+                <div class="producao-campos">
+                  <label class="orders-field"><span>Sessão do forno</span><select name="sessao_id"><option value="">Sem sessão registrada</option></select></label>
+                  <label class="orders-field"><span>Fornadas equivalentes deste lote</span><input name="fornadas_reais" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001"  /></label>
+                </div><p>Vincule todos os lotes atendidos pela sessão. O preaquecimento é rateado pelo tempo de forno de cada lote.</p>
+              </fieldset>
               <label class="orders-field" id="lote-observacao"><span>Observação do lote (opcional)</span>
                 <textarea name="observacao" rows="2" maxlength="600"></textarea></label>
               <div class="orders-form-actions">
@@ -106,6 +126,16 @@
             </form>
           </section>
 
+          <details class="diario-painel"><summary>Sessões e ciclos do forno a gás</summary>
+            <p>Cadastre uma sessão para os lotes consecutivos. Se houver novos ciclos, some o tempo total e informe a quantidade de ciclos; o campo abaixo usa a média de minutos por ciclo.</p>
+            <form id="sessao-forno-form"><div class="producao-campos">
+              <label class="orders-field"><span>Editar sessão</span><select name="sessao"><option value="">Nova sessão</option></select></label>
+              <label class="orders-field"><span>Nome/data da sessão</span><input name="nome" maxlength="80" required /></label>
+              <label class="orders-field"><span>Ciclos de preaquecimento</span><input name="ciclos" type="number" inputmode="decimal" min="1" max="999999" step="1" required value="1" /></label>
+              <label class="orders-field"><span>Tempo real médio por ciclo (min)</span><input name="preheat_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01"  /></label>
+            </div><label><input name="estimativa" type="checkbox" /> Tempo não medido: usar parâmetro cadastrado (estimativa)</label>
+            <button class="btn btn-primary" type="submit">Salvar sessão</button><p id="sessao-status" role="status"></p></form>
+          </details>
           <div class="diario-retorno">
             <p role="status" id="producao-status"></p>
             <button type="button" class="order-action" id="recarregar-lotes" hidden>Recarregar diário</button>
@@ -166,6 +196,7 @@
                   <div><dt>Forno por fornada</dt><dd data-tempo="oven_minutes_per_batch"></dd></div>
                 </dl>
               </details>
+              <p class="lote-montagem" hidden></p><p class="lote-gas" hidden></p>
               <p class="lote-nota" hidden></p>
               <div class="lote-acoes" hidden></div>
             </li>

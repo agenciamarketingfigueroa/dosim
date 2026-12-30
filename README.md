@@ -179,7 +179,7 @@ Use **Copiar ingredientes** em uma receita para iniciar uma nova ficha e ajustar
 
 O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes concluídos que têm as três etapas informadas. As médias usam as massas equivalentes ou os biscoitos vendáveis dessa amostra. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
-O Diário usa **Salgado** com 3 mm e os demais sabores com 6 mm. As médias usam os vendáveis divididos pelas receitas equivalentes concluídas do mesmo sabor. Lotes históricos com medidas incompatíveis ficam fora da média atual. Os registros antigos de Queijo sem indicação de espessura permanecem no histórico por falta de evidência de 3 mm.
+O Diário usa **Salgado** com 3 mm, **Ninho com Nutella** com dois discos de 3 mm por unidade e os demais sabores com 6 mm. Ninho usa a contagem final de recheados vendáveis; sem essa medição, o rendimento fica pendente. As médias usam os vendáveis divididos pelas receitas equivalentes concluídas do mesmo sabor. Lotes históricos com medidas incompatíveis ficam fora da média atual. Os registros antigos de Queijo sem indicação de espessura permanecem no histórico por falta de evidência de 3 mm.
 
 Em `/custos-de-producao/`, **Preços de compra** reúne ingredientes, embalagens e materiais. Registre uma vez o preço e a quantidade comprada de cada insumo. Os parâmetros do gás ficam na mesma ferramenta.
 
@@ -191,7 +191,9 @@ Guarde cadastros internos no projeto autenticado do Supabase. Use armazenamento 
 
 Depois de salvar a receita, use **Fotos dos ingredientes** para selecionar um ingrediente e anexar sua foto. Em **Unidade**, o caderninho também aceita tampa e scoops de 3 g, 5 g e 15 g. O custo dos scoops usa o peso indicado. A medida em tampas precisa de equivalência conhecida para ser convertida.
 
-Em uma instalação nova, aplique `supabase/painel.sql`, `supabase/receitas.sql`, `supabase/padroes-producao.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem. Em uma instalação com o catálogo já existente, reaplique `supabase/producao.sql` para habilitar a classificação por sabor antes de publicar as páginas. Os lotes e custos anteriores permanecem no banco autenticado.
+Em uma instalação nova, aplique `supabase/painel.sql`, `supabase/atualizacao-recheados.sql` e `supabase/fotos-producao.sql`, nessa ordem. Em uma instalação com o catálogo já existente, aplique `supabase/atualizacao-recheados.sql` para habilitar montagem, marca dos insumos e sessões do forno. Os lotes, preços e orçamentos anteriores permanecem preservados. O passo a passo está em [Atualização de produção](docs/_interno/atualizacao-producao.md).
+
+Receitas abre como uma galeria com duas colunas no celular, fotos existentes e cartões por sabor. A ficha inclui a finalização separada da massa. A Nutella parte de 7 g por vendável como estimativa editável; medições reais comparáveis do Diário substituem essa referência. O preço pago e o peso do pote são preenchidos pela equipe em Custos. A lista compacta de compras mostra marca, embalagem, último preço, custo por medida e pendências, com foto ampliável. O gás inclui o preaquecimento por sessão e as fornadas; o rateio entre lotes usa o tempo de forno de cada um, sem alterar o indicador de duração por fornada.
 
 ## Caixa e controle de vendas
 

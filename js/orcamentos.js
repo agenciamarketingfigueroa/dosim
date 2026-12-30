@@ -337,7 +337,7 @@
 
     function updateProductionCost() {
       if (!productionData) return;
-      const { receitas, padroes, lotes, insumos, gastos, forno } = productionData;
+      const { receitas, padroes, lotes, insumos, gastos, forno, sessoes } = productionData;
       const receita = receitas.find(item => item.id === fields.productionRecipe.value);
       const sabor = fields.productionFlavor.value;
       const ready = Boolean(receita && sabor);
@@ -349,12 +349,12 @@
 
       const modelo = globalThis.DoSimDirectCosts;
       const { registro } = modelo.consumoPorSabor(receita.id, sabor, gastos, padroes);
-      const dados = modelo.calcularPorSabor(receita, sabor, lotes, insumos, registro?.configuracao, forno);
+      const dados = modelo.calcularPorSabor(receita, sabor, lotes, insumos, registro?.configuracao, forno, sessoes);
       const moeda = valor => valor == null ? "Pendente de preenchimento" : productionBrl.format(valor);
       const producao = dados.producao;
       fields.productionYield.textContent = producao.productionCount
         ? `${productionNumber.format(producao.yieldPerRecipe)} biscoitos por receita`
-        : "Aguardando primeira produção";
+        : "Rendimento pendente";
       fields.productionRecipeCost.textContent = moeda(dados.porReceita);
       fields.productionUnpackedCost.textContent = producao.productionCount ? moeda(dados.porBiscoitoSemEmbalagem) : "—";
       fields.productionPackedCost.textContent = producao.productionCount ? moeda(dados.porBiscoito) : "—";
@@ -366,12 +366,12 @@
       fields.productionCostRetry.hidden = true;
       fields.productionCostStatus.textContent = "Carregando referências de produção…";
       try {
-        const [receitas, padroes, lotes, insumos, gastos, forno] = await Promise.all([
-          auth.receitas(), auth.padroesProducao(), auth.producao(), loadInsumos(), auth.custosProducao(), auth.forno(),
+        const [receitas, padroes, lotes, insumos, gastos, forno, sessoes] = await Promise.all([
+          auth.receitas(), auth.padroesProducao(), auth.producao(), loadInsumos(), auth.custosProducao(), auth.forno(), auth.sessoesForno(),
         ]);
         fields.productionRecipe.replaceChildren(new Option("Selecione a receita", ""), ...receitas.map(item => new Option(item.nome, item.id)));
         fields.productionRecipe.disabled = !receitas.length;
-        productionData = { receitas, padroes, lotes, insumos, gastos, forno };
+        productionData = { receitas, padroes, lotes, insumos, gastos, forno, sessoes };
         updateProductionFlavors();
       } catch {
         fields.productionCostStatus.textContent = "Referências de custo indisponíveis.";

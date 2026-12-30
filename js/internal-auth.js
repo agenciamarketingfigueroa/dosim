@@ -147,6 +147,9 @@
     async forno(body = {}) {
       return request("/rest/v1/rpc/dosim_forno", body, await accessToken());
     },
+    async sessoesForno(body = {}) {
+      return request("/rest/v1/rpc/dosim_sessoes_forno", body, await accessToken());
+    },
     async clientes(body = {}) {
       return request("/rest/v1/rpc/dosim_clientes", body, await accessToken());
     },

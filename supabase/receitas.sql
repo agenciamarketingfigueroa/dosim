@@ -17,6 +17,8 @@ alter table dosim_private.receitas
   add column if not exists preheat_minutes numeric check (preheat_minutes between 0 and 999999 and preheat_minutes = round(preheat_minutes, 2)),
   add column if not exists oven_temperature_celsius integer check (oven_temperature_celsius between 1 and 999);
 
+alter table dosim_private.receitas add column if not exists finalizacao jsonb check (finalizacao is null or jsonb_typeof(finalizacao) = 'object');
+
 -- Adiciona identificadores preservando a versão. O ALTER TABLE acima bloqueia gravações concorrentes até o fim da transação.
 with ingredientes_atualizados as (
   select r.id, jsonb_agg(
@@ -33,11 +35,12 @@ update dosim_private.receitas r set ingredientes = atualizados.ingredientes
   from ingredientes_atualizados atualizados where r.id = atualizados.id;
 
 drop function if exists public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text);
+drop function if exists public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean);
 create or replace function public.dosim_receitas(
   receita uuid default null, operacao uuid default null, anterior uuid default null, nome text default null,
   prep_minutes numeric default null, shaping_minutes numeric default null, packaging_minutes numeric default null,
   oven_minutes_per_batch numeric default null, ingredientes jsonb default '[]', modo_preparo text default '',
-  preheat_minutes numeric default null, oven_temperature_celsius integer default null, parametros_forno_informados boolean default false
+  preheat_minutes numeric default null, oven_temperature_celsius integer default null, parametros_forno_informados boolean default false, finalizacao jsonb default null
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   versao_atual uuid;
@@ -62,6 +65,16 @@ begin
     if versao_atual is distinct from operacao then
       if versao_atual is distinct from anterior then
         raise sqlstate 'PT409' using message = 'A receita mudou em outro aparelho';
+      end if;
+      if finalizacao is not null and finalizacao->>'ativa' is distinct from 'false' then
+        if coalesce(finalizacao->>'partes_por_unidade', '') !~ '^[1-9][0-9]{0,2}$'
+          or length(trim(coalesce(finalizacao->>'insumo', ''))) not between 1 and 80
+          or coalesce(jsonb_typeof(finalizacao->'gramas_por_unidade'), 'null') not in ('number', 'null')
+          or (finalizacao->>'gramas_por_unidade')::numeric <= 0
+          or (finalizacao->>'gramas_por_unidade')::numeric > 999999
+          or length(coalesce(finalizacao->>'modo', '')) > 12000 then
+          raise exception 'Finalização inválida: informe partes, insumo e consumo em gramas quando conhecido';
+        end if;
       end if;
       if nullif(trim(nome), '') is null then raise exception 'Informe o nome da receita'; end if;
       if jsonb_typeof(coalesce(ingredientes, '[]')) <> 'array' then
@@ -134,17 +147,18 @@ begin
       end loop;
       insert into dosim_private.receitas as r (
         id, nome, versao, prep_minutes, shaping_minutes, packaging_minutes, oven_minutes_per_batch,
-        ingredientes, modo_preparo, preheat_minutes, oven_temperature_celsius
+        ingredientes, modo_preparo, preheat_minutes, oven_temperature_celsius, finalizacao
       ) values (
         receita, trim($4), operacao, $5, $6, $7, $8, lista_ingredientes, coalesce($10, ''),
         case when parametros_forno_informados then $11 end,
-        case when parametros_forno_informados then $12 end
+        case when parametros_forno_informados then $12 end, $14
       )
       on conflict (id) do update set
         nome = excluded.nome, versao = excluded.versao, prep_minutes = excluded.prep_minutes,
         shaping_minutes = excluded.shaping_minutes, packaging_minutes = excluded.packaging_minutes,
         oven_minutes_per_batch = excluded.oven_minutes_per_batch,
         ingredientes = excluded.ingredientes, modo_preparo = excluded.modo_preparo,
+        finalizacao = coalesce(excluded.finalizacao, r.finalizacao),
         preheat_minutes = case when parametros_forno_informados then excluded.preheat_minutes else r.preheat_minutes end,
         oven_temperature_celsius = case when parametros_forno_informados then excluded.oven_temperature_celsius else r.oven_temperature_celsius end;
     end if;
@@ -153,7 +167,7 @@ begin
 end;
 $$;
 
-revoke all on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean) from public,anon;
-grant execute on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean) to authenticated;
+revoke all on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean,jsonb) from public,anon;
+grant execute on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean,jsonb) to authenticated;
 notify pgrst, 'reload schema';
 commit;

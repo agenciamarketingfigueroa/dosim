@@ -30,11 +30,13 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=11" defer></script>
-    <script src="/js/fotos-producao.js?v=1" defer></script>
-    <script src="/js/receitas.js?v=8" defer></script>
+    <script src="/js/internal-auth.js?v=20261230" defer></script>
+    <script src="/js/fotos-producao.js?v=20261230" defer></script>
+    <script src="/js/production-metrics.js?v=20261230" defer></script>
+    <script src="/js/direct-costs.js?v=20261230" defer></script>
+    <script src="/js/receitas.js?v=20261230" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=9" />
+    <link rel="stylesheet" href="/css/receitas.css?v=20261230" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -62,6 +64,7 @@
           </div>
           <p id="receitas-vazio" hidden>Cadastre a primeira receita com os ingredientes, as quantidades e o modo de preparo.</p>
 
+          <div id="receitas-galeria" class="receitas-galeria" aria-label="Livro de receitas"></div>
           <section id="receita-edicao" class="receitas-painel" aria-labelledby="receita-edicao-titulo" hidden>
             <h2 id="receita-edicao-titulo">Nova receita</h2>
             <form id="receita-form">
@@ -112,6 +115,20 @@
               </label>
 
               <fieldset>
+                <legend>Recheio e finalização após o forno</legend>
+                <label><input name="tem_finalizacao" type="checkbox" /> Receita com montagem/recheio</label>
+                <fieldset id="finalizacao-campos" hidden disabled>
+                  <div class="receitas-campos">
+                    <label class="orders-field"><span>Discos ou partes por unidade vendável</span><input name="partes_por_unidade" type="number" inputmode="numeric" min="1" max="999" step="1" required /></label>
+                    <label class="orders-field"><span>Insumo do recheio</span><input name="recheio_insumo" maxlength="80" required /></label>
+                    <label class="orders-field"><span>Recheio por vendável (g)</span><input name="recheio_gramas" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001"  /></label>
+                  </div>
+                  <label><input name="recheio_estimativa" type="checkbox" /> Consumo estimado até medição real</label>
+                  <p>Ninho com Nutella: referência provisória de 7 g por biscoito, aproximadamente uma colher de chá caprichada. Não inclua o recheio nos ingredientes ou no peso da massa crua.</p>
+                  <label class="orders-field"><span>Modo de finalizar</span><textarea name="finalizacao_modo" rows="3" maxlength="12000"></textarea></label>
+                </fieldset>
+              </fieldset>
+              <fieldset>
                 <legend>Tempos e temperatura</legend>
                 <p>Use estes valores como orientação no preparo da receita.</p>
                 <div class="receitas-campos">
@@ -140,12 +157,20 @@
 
           <section id="receita-detalhes" aria-labelledby="receita-titulo" hidden>
             <div class="receitas-acoes">
-              <label class="orders-field receita-nome"><span>Receita</span>
-                <select id="receita-selecao"></select>
-              </label>
+<select id="receita-selecao" aria-label="Receita selecionada" hidden></select>
+              <button class="order-action" id="voltar-galeria" type="button">← Voltar à galeria</button>
               <button class="btn btn-secondary" type="button" id="editar-receita" aria-controls="receita-edicao">Editar receita</button>
             </div>
             <h2 id="receita-titulo"></h2>
+            <p class="receitas-nota">Espessura · <strong id="receita-espessura"></strong></p>
+            <p class="receitas-nota" id="receita-rendimento"></p>
+            <section id="receita-finalizacao" class="receitas-painel" hidden><h3>Recheio e finalização</h3><p id="receita-finalizacao-texto"></p></section>
+            <details class="receitas-painel"><summary>Foto real desta receita</summary>
+              <div class="foto-producao" id="foto-receita" hidden><img alt="Foto da receita" hidden />
+                <form><label class="orders-field"><span>Foto da receita</span><input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                <button class="order-action" type="submit">Salvar foto</button></form><p role="status"></p>
+              </div>
+            </details>
 
             <div class="receitas-indicadores">
               <section class="receitas-painel" aria-labelledby="receita-ingredientes-titulo">
