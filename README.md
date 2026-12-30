@@ -22,7 +22,6 @@ Projeto completo em **HTML, CSS e JavaScript puro** para a DoSim Confeitaria, co
 |-- css/
 |   `-- styles.css
 |-- data/
-|   |-- custos-receitas.md
 |   `-- precos.json
 |-- js/
 |   |-- contato.js
@@ -146,6 +145,10 @@ Esses valores devem ser recalibrados depois da coleta em horário de pico. Para 
 
 O cálculo é uma estimativa exibida ao cliente e é incluído na mensagem de pedido do WhatsApp.
 
+## Orçamentos
+
+Em `/orcamentos/`, o piso por biscoito é R$ 1,50 para embalagem coletiva, R$ 3,00 para 1 a 29 embalados individualmente e R$ 2,50 a partir de 30 individuais. Os preços de catálogo maiores e os preços manuais acima do piso continuam válidos. A comparação com 30 unidades fica no painel interno. O custo da embalagem vem do insumo selecionado e fica pendente quando faltam dados.
+
 ## Controle de pedidos
 
 A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entrega, sabores, quantidades e embalagem. As opções são Individual, 3x Sim e Outro formato, com descrição livre. Pedidos antigos exibem “A definir” até a próxima edição. Os pedidos recebem numeração sequencial automática e podem ser editados, concluídos, reabertos ou excluídos.
@@ -153,6 +156,8 @@ A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entr
 A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter conectado neste aparelho** permite reabrir o navegador sem digitar a senha. **Sair** encerra a sessão deste aparelho.
 
 Cada pedido com **Valor cobrado** aparece no histórico do caixa. Enquanto estiver a receber, a data de referência é a entrega. No caixa, use **Confirmar pagamento** e informe a data e a forma de pagamento. **Desfazer recebimento** devolve o valor para A receber. O mesmo lançamento passa a contar nas vendas e no saldo pela data do recebimento. Os itens, a embalagem e a data de entrega acompanham o lançamento. **Ver no caixa** e **Abrir pedido** ligam as duas telas. Alterações e exclusões do pedido atualizam o lançamento na mesma transação. Pedidos anteriores ganham esse vínculo ao receberem um valor.
+
+Ao confirmar, a data inicial é a de hoje em Brasília e pode ser editada. Depois de confirmado, **Corrigir data de recebimento** move o lançamento para a data efetiva nos relatórios, preservando valor, forma de pagamento e vínculo. O banco guarda a data anterior, a nova data e o horário da correção em um histórico privado. Para instalar a atualização, reaplique `supabase/pedidos-caixa.sql` no projeto do Supabase antes de publicar o Caixa.
 
 ### Modo TV
 
@@ -172,11 +177,13 @@ Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, regi
 
 O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes vinculados e concluídos que têm as três etapas informadas. Divida essa soma pelo total de massas equivalentes ou pelo total de biscoitos vendáveis desses mesmos lotes. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
-Em `/custos-de-producao/`, cadastre os insumos com os mesmos nomes usados no caderninho. O custo dos ingredientes usa o preço e a quantidade de compra para calcular o valor da porção usada na receita. Quantidades e preços pendentes, nomes sem correspondência e unidades incompatíveis deixam o custo pendente.
+Em `/custos-de-producao/`, cadastre os insumos com o preço e a quantidade de compra. Use os mesmos nomes do caderninho para ingredientes. Selecione os materiais e a embalagem no cadastro de consumo da receita. Unidades incompatíveis e dados ausentes deixam o custo pendente de preenchimento.
 
-O custo direto por biscoito divide a soma dos ingredientes, energia/gás e materiais por receita pelo rendimento vendável médio e acrescenta a embalagem por unidade. A equipe pode registrar 0 nos custos que não se aplicam. Mão de obra fica fora do cálculo, e a margem comercial e o lucro líquido são apurados separadamente. A tabela de referência anterior está em `data/custos-receitas.md` e os valores precisam ser conferidos antes de serem registrados na ferramenta.
+O perfil do forno parte de 32 minutos e R$ 132 pelo botijão. Para calcular o custo de gás, informe a capacidade em kg e o consumo do forno em g/h. Registre a parcela de fornada por receita quando o forno for compartilhado. O custo direto por biscoito divide ingredientes, gás e materiais pelo rendimento vendável dos lotes comparáveis vinculados à receita e soma a embalagem por unidade. A equipe pode sinalizar quando gás, materiais ou embalagem não se aplicam. Mão de obra fica fora do cálculo.
 
-No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/producao.sql` e `supabase/custos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
+Guarde cadastros internos no projeto autenticado do Supabase. Use armazenamento privado para fotos internas e mantenha os dados de custo fora do material enviado a clientes.
+
+No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
 
 ## Caixa e controle de vendas
 

@@ -64,6 +64,15 @@
 .custos-selecao { margin-block: .75rem; }
 .custos-form { display: grid; gap: .85rem; margin-top: 1rem; }
 .custos-form[inert] { opacity: .6; }
+.custos-materiais { min-width: 0; margin: 0; padding: .65rem .9rem .9rem; border: 1px solid var(--line); border-radius: .7rem; }
+.custos-materiais legend { padding-inline: .3rem; font-weight: 700; }
+.custos-materiais label { display: block; }
+.custos-materiais .orders-field { display: grid; }
+.custos-materiais #materiais-receita { margin-top: .75rem; }
+.foto-producao { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.foto-producao img { max-height: 18rem; width: 100%; margin-bottom: .75rem; object-fit: contain; }
+.foto-producao form { display: grid; gap: .5rem; justify-items: start; }
+.foto-producao .orders-field { width: 100%; min-width: 0; }
 
 #receita-form { display: grid; gap: 1.15rem; margin-top: 1rem; }
 #receita-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }

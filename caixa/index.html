@@ -31,10 +31,10 @@
     <link rel="stylesheet" href="/css/caixa.css?v=5" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=4" defer></script>
+    <script src="/js/internal-auth.js?v=9" defer></script>
     <script src="/js/valores.js" defer></script>
-    <script src="/js/painel-dados.js?v=4" defer></script>
-    <script src="/js/caixa.js?v=20261211-1" defer></script>
+    <script src="/js/painel-dados.js?v=5" defer></script>
+    <script src="/js/caixa.js?v=20261229-1" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page cash-page">
@@ -273,12 +273,12 @@
                     <span>Data do recebimento</span>
                     <input type="date" required data-cash-receipt-date />
                   </label>
-                  <label class="orders-field">
+                  <label class="orders-field" data-cash-receipt-method-field>
                     <span>Forma de pagamento</span>
                     <select required data-cash-receipt-method></select>
                   </label>
                   <div class="orders-form-actions">
-                    <button class="btn btn-primary" type="submit">Confirmar pagamento</button>
+                    <button class="btn btn-primary" type="submit" data-cash-receipt-submit>Confirmar pagamento</button>
                     <button class="btn btn-secondary" type="button" data-cash-receipt-cancel>Cancelar</button>
                   </div>
                 </form>

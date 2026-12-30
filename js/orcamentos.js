@@ -29,11 +29,17 @@
       gramsLabel: get("[data-quote-grams-label]"),
       quantityNote: get("[data-quote-quantity-note]"),
       packagingCosts: get("[data-quote-packaging-costs]"),
+      packagingSelection: get("[data-quote-packaging-selection]"),
+      packagingItem: get("[data-quote-packaging-item]"),
+      packagingNote: get("[data-quote-packaging-note]"),
       packagingCostTotal: get("[data-quote-packaging-cost-total]"),
       deliveryDate: get("[data-quote-delivery-date]"),
       productPrice: get("[data-quote-product-price]"),
       productPriceLabel: get("[data-quote-product-price-label]"),
       productPriceHelp: get("[data-quote-product-price-help]"),
+      resetPrice: get("[data-quote-reset-price]"),
+      volumeOffer: get("[data-quote-volume-offer]"),
+      volumeOfferText: get("[data-quote-volume-offer-text]"),
       deliveryPanel: get("[data-quote-delivery-panel]"),
       street: get("[data-quote-street]"),
       number: get("[data-quote-number]"),
@@ -56,6 +62,8 @@
       summaryFulfillment: get("[data-quote-summary-fulfillment]"),
       summaryUnitPriceRow: get("[data-quote-summary-unit-price-row]"),
       summaryUnitPrice: get("[data-quote-summary-unit-price]"),
+      summaryFloorRow: get("[data-quote-summary-floor-row]"),
+      summaryFloor: get("[data-quote-summary-floor]"),
       summaryProductPrice: get("[data-quote-summary-product-price]"),
       summaryShippingRow: get("[data-quote-summary-shipping-row]"),
       summaryShipping: get("[data-quote-summary-shipping]"),
@@ -93,20 +101,13 @@
 
     const DOSIM_WHATSAPP = "5531996154698";
     const GRAMS_PER_UNIT = 20;
-    const INDIVIDUAL_PACKAGING = { packPrice: 8.9, packUnits: 100 };
-    // Highest threshold first: the selected tier applies to every biscuit in the order.
-    const INDIVIDUAL_PRICE_TIERS = {
-      amanteigado: [
-        { minimum: 50, label: "50 ou mais", price: 2.5 },
-        { minimum: 20, label: "20 a 49", price: 3 },
-        { minimum: 1, label: "1 a 19", price: 4 },
-      ],
-      "ninho-nutella": [
-        { minimum: 50, label: "50 ou mais", price: 3 },
-        { minimum: 20, label: "20 a 49", price: 3.5 },
-        { minimum: 1, label: "1 a 19", price: 4.5 },
-      ],
-    };
+    const pricing = globalThis.DoSimQuotePricing;
+    // A tabela especial de Ninho com Nutella mantém os valores de catálogo.
+    const NINHO_PRICE_TIERS = [
+      { minimum: 50, cents: 300 },
+      { minimum: 20, cents: 350 },
+      { minimum: 1, cents: 450 },
+    ];
     const PERSONALIZED_SIZES = {
       4: { label: "4 cm", unitWeightGrams: 8 },
       5: { label: "5 cm", unitWeightGrams: 10 },
@@ -164,18 +165,23 @@
       salgado: [{ id: "queijo", label: "Queijo", price500: 40 }],
       congelado: [{ id: "queijo-assar", label: "Queijo para assar", price500: 36.9 }],
     };
+    const COLLECTIVE_UNIT_PRODUCT = {
+      id: "biscoito-coletivo", label: "Biscoito sem embalagem individual", packageUnits: 1, collectiveUnit: true,
+    };
     const PRODUCTS = {
       presenteavel: {
         amanteigado: [
-          { id: "individual", label: "Individual (embalado separadamente)", packageUnits: 1, packagePrice: 4, individualPackaging: true },
-          { id: "3x-sim", label: "3x Sim", packageUnits: 3, packagePrice: 12 },
-          { id: "quarteto", label: "Quarteto DoSim", packageUnits: 4, packagePrice: 12 },
-          { id: "cha-simco", label: "Chá das SIMco", packageUnits: 6, packagePrice: 22 },
-          { id: "encontro-09", label: "Encontro às 09", packageUnits: 9, packagePrice: 18 },
+          { id: "individual", label: "Individual (embalado separadamente)", packageUnits: 1, individualPackaging: true },
+          COLLECTIVE_UNIT_PRODUCT,
+          { id: "3x-sim", label: "3x Sim", packageUnits: 3, packagePriceCents: 1200 },
+          { id: "quarteto", label: "Quarteto DoSim", packageUnits: 4, packagePriceCents: 1200 },
+          { id: "cha-simco", label: "Chá das SIMco", packageUnits: 6, packagePriceCents: 2200 },
+          { id: "encontro-09", label: "Encontro às 09", packageUnits: 9, packagePriceCents: 1800 },
         ],
         "ninho-nutella": [
-          { id: "individual-ninho", label: "Individual (embalado separadamente)", packageUnits: 1, packagePrice: 4.5, individualPackaging: true },
-          { id: "quarteto-ninho", label: "Quarteto DoSim · Ninho com Nutella", packageUnits: 4, packagePrice: 14 },
+          { id: "individual-ninho", label: "Individual (embalado separadamente)", packageUnits: 1, individualPackaging: true },
+          COLLECTIVE_UNIT_PRODUCT,
+          { id: "quarteto-ninho", label: "Quarteto DoSim · Ninho com Nutella", packageUnits: 4, packagePriceCents: 1400 },
         ],
       },
       gramatura: {
@@ -197,6 +203,7 @@
       return Number.isFinite(number) && number > 0 ? number : 0;
     };
     const formatCurrency = (value) => brl.format(Number.isFinite(value) ? value : 0);
+    const formatCents = (cents) => formatCurrency(cents / 100);
     const formatWeight = (grams) => {
       if (grams >= 1000) {
         const kilograms = grams / 1000;
@@ -215,6 +222,14 @@
     const getSelectedFlavor = () => (FLAVORS[fields.type.value] || []).find((flavor) => flavor.id === fields.flavor.value) || null;
     const getSelectedSize = () => PERSONALIZED_SIZES[fields.size.value] || PERSONALIZED_SIZES[6];
     const isPresentable = () => fields.modality.value === "presenteavel";
+    const getSaleUnits = () => Math.round(positiveNumber(fields.units.value));
+    const getChosenPriceCents = () => Math.round(positiveNumber(fields.productPrice.value) * 100);
+    const getPriceBasis = (product) => product?.collectiveUnit ? "biscoito" : "presenteável";
+    const getSale = (product, units = getSaleUnits()) => ({
+      units,
+      cookiesPerSale: isPresentable() ? product?.packageUnits : null,
+      packaging: product?.individualPackaging ? "individual" : "collective",
+    });
     const isSavoryByWeight = () => fields.modality.value === "gramatura" && SAVORY_TYPES.has(fields.type.value);
     const usesSelectableSize = () => ["gramatura", "personalizado"].includes(fields.modality.value) && !isSavoryByWeight();
     const getUnitWeight = () => (isSavoryByWeight() ? SAVORY_SIZE.unitWeightGrams : usesSelectableSize() ? getSelectedSize().unitWeightGrams : GRAMS_PER_UNIT);
@@ -222,13 +237,16 @@
     const getSavoryTierByUnits = (units) =>
       Object.entries(SAVORY_PRICE_TIERS[fields.type.value] || {}).find(([, tier]) => tier.units === units) || null;
     const getProductionUnits = () => {
-      const units = Math.max(0, Math.round(positiveNumber(fields.units.value)));
+      const units = getSaleUnits();
       const product = getSelectedProduct();
       return isPresentable() && product?.packageUnits ? units * product.packageUnits : units;
     };
 
     let shippingQuote = null;
     let isCalculatingShipping = false;
+    let manualPrice = false;
+    let packagingItems = [];
+    let previousProduct = null;
 
     const setOptions = (select, options, placeholder) => {
       select.replaceChildren();
@@ -239,10 +257,8 @@
         return;
       }
       options.forEach((item) => {
-        const label = item.individualPackaging
-          ? item.label
-          : isPresentable() && Number.isFinite(item.packagePrice)
-          ? `${item.label} · ${formatCurrency(item.packagePrice)} por presenteável`
+        const label = isPresentable() && Number.isFinite(item.packagePriceCents)
+          ? `${item.label} · ${formatCents(item.packagePriceCents)} por presenteável`
           : item.label;
         select.add(new Option(label, item.id));
       });
@@ -252,9 +268,11 @@
     const updateProductOptions = () => {
       if (!fields.type.value || !fields.modality.value) {
         setOptions(fields.product, [], "Escolha o tipo e a modalidade");
+        previousProduct = null;
         return;
       }
       setOptions(fields.product, getProducts(), "Escolha um produto");
+      previousProduct = getSelectedProduct();
     };
 
     const updateFlavorOptions = () => {
@@ -265,33 +283,59 @@
       setOptions(fields.flavor, FLAVORS[fields.type.value] || [], "Sabor sob consulta");
     };
 
+    function updatePackagingCost() {
+      const product = getSelectedProduct();
+      const visible = isPresentable() && Boolean(product?.packageUnits);
+      fields.packagingCosts.hidden = !visible;
+      if (!visible) return;
+      const count = getSaleUnits();
+      const packaging = packagingItems.find((item) => item.id === fields.packagingItem.value);
+      fields.packagingSelection.hidden = Boolean(product.collectiveUnit);
+      fields.packagingNote.textContent = product.collectiveUnit
+        ? "A quantidade de embalagens coletivas depende do acondicionamento escolhido."
+        : "";
+      fields.packagingNote.hidden = !product.collectiveUnit;
+      fields.packagingCostTotal.textContent = !product.collectiveUnit && packaging && count
+        ? formatCurrency((packaging.preco * count) / packaging.quantidade)
+        : "Pendente de preenchimento";
+    }
+
+    async function loadPackaging() {
+      let placeholder = "Cadastre embalagens por unidade em Custos de Produção";
+      try {
+        const items = await auth.insumos();
+        packagingItems = items.filter((item) => item.categoria === "embalagem" && item.unidade === "un"
+          && Number.isFinite(item.quantidade) && item.quantidade > 0 && Number.isFinite(item.preco) && item.preco >= 0);
+        if (packagingItems.length) placeholder = "Selecione a embalagem cadastrada";
+      } catch {
+        placeholder = "Custos de Produção indisponível";
+      }
+      fields.packagingItem.replaceChildren(new Option(placeholder, ""), ...packagingItems.map((item) => new Option(item.nome, item.id)));
+      fields.packagingItem.disabled = !packagingItems.length;
+      updatePackagingCost();
+    }
+
     const updateQuantityPresentation = () => {
       const presentable = isPresentable();
       const product = getSelectedProduct();
       const productionUnits = getProductionUnits();
       const grams = positiveNumber(fields.grams.value);
+      const collectiveUnit = product?.collectiveUnit;
 
-      fields.packagingCosts.hidden = !product?.individualPackaging;
-      const packagingCost = product?.individualPackaging
-        ? productionUnits * INDIVIDUAL_PACKAGING.packPrice / INDIVIDUAL_PACKAGING.packUnits
-        : 0;
-      fields.packagingCostTotal.textContent = formatCurrency(packagingCost);
-
-      fields.quantityInstructions.textContent = presentable
+      updatePackagingCost();
+      fields.quantityInstructions.textContent = collectiveUnit
+        ? "Informe quantos biscoitos vão no pedido em embalagem coletiva."
+        : presentable
         ? "Informe quantos presenteáveis serão pedidos. A produção será calculada automaticamente."
         : "Preencha unidades ou gramatura. O outro campo será calculado automaticamente.";
-      fields.unitsLabel.textContent = presentable ? "Quantidade de presenteáveis" : "Unidades";
+      fields.unitsLabel.textContent = presentable ? `Quantidade de ${getPriceBasis(product)}s` : "Unidades";
       fields.gramsLabel.textContent = presentable ? "Gramatura aproximada da produção" : "Gramatura";
       fields.grams.readOnly = presentable;
-      fields.productPriceLabel.textContent = presentable ? "Valor por presenteável" : "Valor dos produtos";
-      fields.productPriceHelp.textContent = presentable
-        ? "Valor unitário sugerido. O total será calculado pela quantidade de presenteáveis."
-        : "O valor sugerido pode ser ajustado antes do envio.";
+      fields.productPriceLabel.textContent = presentable ? `Valor por ${getPriceBasis(product)}` : "Valor dos produtos";
 
-      if (product?.individualPackaging) {
-        const tiers = INDIVIDUAL_PRICE_TIERS[fields.type.value];
-        const prices = [...tiers].reverse().map((tier) => `${tier.label} un.: ${formatCurrency(tier.price)} cada`).join(" · ");
-        fields.productPriceHelp.textContent = `${prices}. Desconto automático para todas as unidades, com embalagem simples incluída. Você pode ajustar o valor antes do envio; ao mudar a quantidade, a sugestão será recalculada.`;
+      if (collectiveUnit) {
+        fields.quantityNote.textContent = "A quantidade corresponde aos biscoitos. A gramatura apresentada é aproximada.";
+        return;
       }
 
       if (presentable && product?.packageUnits) {
@@ -370,35 +414,34 @@
       updateQuantityPresentation();
     };
 
-    const calculateSuggestedPrice = () => {
+    const calculateSuggestedPriceCents = (units = getSaleUnits()) => {
       const product = getSelectedProduct();
       const flavor = getSelectedFlavor();
-      const units = positiveNumber(fields.units.value);
       const grams = positiveNumber(fields.grams.value);
       if (!product || product.manual || !units || !grams) return 0;
 
       if (isPresentable() && product.packageUnits) {
-        if (product.individualPackaging) {
-          return INDIVIDUAL_PRICE_TIERS[fields.type.value].find((tier) => units >= tier.minimum)?.price || 0;
-        }
-        return product.packagePrice;
+        const premium = product.id === "individual-ninho" ? NINHO_PRICE_TIERS.find((tier) => units >= tier.minimum)?.cents : null;
+        return pricing.suggestPriceCents(getSale(product, units), premium ?? product.packagePriceCents ?? 0);
       }
 
       if (isSavoryByWeight()) {
         const tier = getSavoryTierByGrams(grams);
-        if (tier) return tier.price;
+        if (tier) return Math.round(tier.price * 100);
       }
 
       const price500 = fields.modality.value === "personalizado" ? product.price500 : flavor?.price500;
       if (!Number.isFinite(price500)) return 0;
       const production = (grams / 500) * price500;
       const cliche = fields.modality.value === "personalizado" && fields.personalizedType.value === "primeiro-pedido" ? 40 : 0;
-      return production + cliche;
+      return Math.round((production + cliche) * 100);
     };
 
     const applySuggestedPrice = () => {
-      const price = calculateSuggestedPrice();
-      fields.productPrice.value = price ? price.toFixed(2) : "";
+      if (!manualPrice) {
+        const cents = calculateSuggestedPriceCents();
+        fields.productPrice.value = cents ? (cents / 100).toFixed(2) : "";
+      }
       updateSummary();
     };
 
@@ -411,10 +454,7 @@
       return `${presentables} × ${product.label}`;
     };
 
-    const getProductTotal = () => {
-      const enteredPrice = positiveNumber(fields.productPrice.value);
-      return isPresentable() ? enteredPrice * Math.round(positiveNumber(fields.units.value)) : enteredPrice;
-    };
+    const getProductTotalCents = () => getChosenPriceCents() * (isPresentable() ? getSaleUnits() : 1);
 
     const buildDeliveryAddress = () =>
       [fields.street.value, fields.number.value, fields.neighborhood.value, fields.city.value, fields.cep.value, "Brasil"]
@@ -488,21 +528,63 @@
       }
     };
 
+    function updatePricePresentation(product) {
+      const units = getSaleUnits();
+      const minimum = pricing.minimumPriceCents(getSale(product));
+      const basis = getPriceBasis(product);
+      const chosen = getChosenPriceCents();
+      fields.productPrice.min = minimum == null ? "0" : (minimum / 100).toFixed(2);
+      fields.productPrice.setCustomValidity(minimum != null && fields.productPrice.value !== "" && chosen < minimum
+        ? `Informe pelo menos ${formatCents(minimum)} por ${basis}.`
+        : "");
+      const help = minimum == null
+        ? "O valor sugerido pode ser ajustado antes do envio."
+        : `Mínimo de ${formatCents(minimum)} por ${basis}.`;
+      if (product?.individualPackaging) {
+        const threshold = pricing.individualThreshold;
+        const rates = pricing.minimumCents;
+        fields.productPriceHelp.textContent = `${help} A embalagem básica está incluída. Pisos de ${formatCents(rates.individual)} até ${threshold - 1} biscoitos e ${formatCents(rates.volume)} a partir de ${threshold}.`;
+      } else {
+        fields.productPriceHelp.textContent = help;
+      }
+      fields.resetPrice.hidden = !manualPrice || !calculateSuggestedPriceCents();
+      fields.summaryFloorRow.hidden = minimum == null;
+      fields.summaryFloor.textContent = minimum == null ? "—" : `${formatCents(minimum)} / ${basis}`;
+
+      const offer = product?.individualPackaging && product.packageUnits === 1
+        ? pricing.offerAtThirty({
+          units,
+          chosenUnitCents: chosen,
+          nextUnitCents: manualPrice ? chosen : calculateSuggestedPriceCents(pricing.individualThreshold),
+        })
+        : null;
+      fields.volumeOffer.hidden = !offer;
+      if (offer) {
+        const comparison = offer.savingCents
+          ? `${formatCents(offer.savingCents)} a menos que os ${formatCents(offer.currentCents)} de ${units} biscoitos.`
+          : `o mesmo valor de ${units} biscoitos.`;
+        fields.volumeOfferText.textContent = `Com ${offer.units} unidades, o subtotal fica em ${formatCents(offer.proposedCents)}, ${comparison}`;
+      } else {
+        fields.volumeOfferText.textContent = "";
+      }
+    }
+
     function updateSummary() {
       const product = getSelectedProduct();
       const flavor = getSelectedFlavor();
       const ready = Boolean(fields.type.value && fields.modality.value && product);
       fields.summaryEmpty.hidden = ready;
       fields.summary.hidden = !ready;
+      updatePricePresentation(product);
       if (!ready) return;
 
-      const units = positiveNumber(fields.units.value);
+      const units = getSaleUnits();
       const grams = positiveNumber(fields.grams.value);
-      const enteredPrice = positiveNumber(fields.productPrice.value);
-      const productPrice = getProductTotal();
+      const enteredPriceCents = getChosenPriceCents();
+      const productTotalCents = getProductTotalCents();
       const productionUnits = getProductionUnits();
       const isDelivery = getFulfillment() === "entrega";
-      const shipping = isDelivery && shippingQuote?.available ? shippingQuote.amount : 0;
+      const shippingCents = isDelivery && shippingQuote?.available ? Math.round(shippingQuote.amount * 100) : 0;
       fields.summaryProduct.textContent =
         isSavoryByWeight()
           ? `${getPresentationLabel()} · ${SAVORY_SIZE.label}`
@@ -510,9 +592,9 @@
           ? `${getPresentationLabel()} · ${getSelectedSize().label}`
           : getPresentationLabel();
       fields.summaryQuantity.textContent = units && grams
-        ? isPresentable()
-          ? `${Math.round(units)} ${Math.round(units) === 1 ? "presenteável" : "presenteáveis"} · ${productionUnits.toLocaleString("pt-BR")} ${productionUnits === 1 ? "biscoito" : "biscoitos"} · aprox. ${formatWeight(grams)}`
-          : `${Math.round(units)} un. · aprox. ${formatWeight(grams)}`
+        ? isPresentable() && !product.collectiveUnit
+          ? `${units} ${units === 1 ? "presenteável" : "presenteáveis"} · ${productionUnits.toLocaleString("pt-BR")} ${productionUnits === 1 ? "biscoito" : "biscoitos"} · aprox. ${formatWeight(grams)}`
+          : `${units} ${units === 1 ? "biscoito" : "biscoitos"} · aprox. ${formatWeight(grams)}`
         : "Informe a quantidade";
       fields.summaryModality.textContent = MODALITY_LABELS[fields.modality.value] || "—";
       fields.summaryFlavor.textContent = flavor?.label || "Sob consulta";
@@ -523,11 +605,11 @@
           : "Entrega · frete pendente"
         : "Retirada na DoSim";
       fields.summaryUnitPriceRow.hidden = !isPresentable();
-      fields.summaryUnitPrice.textContent = isPresentable() ? `${formatCurrency(enteredPrice)} / presenteável` : "—";
-      fields.summaryProductPrice.textContent = formatCurrency(productPrice);
+      fields.summaryUnitPrice.textContent = isPresentable() ? `${formatCents(enteredPriceCents)} / ${getPriceBasis(product)}` : "—";
+      fields.summaryProductPrice.textContent = formatCents(productTotalCents);
       fields.summaryShippingRow.hidden = !isDelivery;
-      fields.summaryShipping.textContent = shippingQuote?.available ? formatCurrency(shipping) : "A calcular";
-      fields.summaryTotal.textContent = formatCurrency(productPrice + shipping);
+      fields.summaryShipping.textContent = shippingQuote?.available ? formatCents(shippingCents) : "A calcular";
+      fields.summaryTotal.textContent = formatCents(productTotalCents + shippingCents);
     }
 
     const setDeliveryMode = () => {
@@ -542,8 +624,11 @@
 
     const validateQuote = () => {
       fields.error.textContent = "";
+      updatePricePresentation(getSelectedProduct());
       if (!form.reportValidity()) {
-        fields.error.textContent = "Confira os campos destacados antes de gerar o orçamento.";
+        fields.error.textContent = fields.productPrice.validity.customError
+          ? fields.productPrice.validationMessage
+          : "Confira os campos destacados antes de gerar o orçamento.";
         return false;
       }
       if (!positiveNumber(fields.units.value) || !positiveNumber(fields.grams.value)) {
@@ -564,10 +649,11 @@
     };
 
     const buildMessage = () => {
-      const enteredPrice = positiveNumber(fields.productPrice.value);
-      const productPrice = getProductTotal();
+      const product = getSelectedProduct();
+      const enteredPriceCents = getChosenPriceCents();
+      const productTotalCents = getProductTotalCents();
       const isDelivery = getFulfillment() === "entrega";
-      const shipping = isDelivery && shippingQuote?.available ? shippingQuote.amount : 0;
+      const shippingCents = isDelivery && shippingQuote?.available ? Math.round(shippingQuote.amount * 100) : 0;
       const flavor = getSelectedFlavor();
       const personalized = fields.modality.value === "personalizado";
       const lines = [
@@ -587,13 +673,19 @@
         `*Sabor:* ${flavor?.label || "Sob consulta"}`
       );
 
-      if (isPresentable()) {
-        const presentables = Math.round(positiveNumber(fields.units.value));
+      if (product?.collectiveUnit) {
+        const units = getSaleUnits();
+        lines.push(
+          `*Quantidade:* ${units} ${units === 1 ? "biscoito" : "biscoitos"} (aprox. ${formatWeight(positiveNumber(fields.grams.value))})`,
+          `*Valor unitário:* ${formatCents(enteredPriceCents)} por biscoito`
+        );
+      } else if (isPresentable()) {
+        const presentables = getSaleUnits();
         const productionUnits = getProductionUnits();
         lines.push(
           `*Quantidade:* ${presentables} ${presentables === 1 ? "presenteável" : "presenteáveis"}`,
           `*Produção estimada:* ${productionUnits} ${productionUnits === 1 ? "biscoito" : "biscoitos"} (aprox. ${formatWeight(positiveNumber(fields.grams.value))})`,
-          `*Valor unitário:* ${formatCurrency(enteredPrice)} por presenteável`
+          `*Valor unitário:* ${formatCents(enteredPriceCents)} por presenteável`
         );
       } else {
         lines.push(`*Quantidade:* ${Math.round(positiveNumber(fields.units.value))} unidades (aprox. ${formatWeight(positiveNumber(fields.grams.value))})`);
@@ -622,11 +714,11 @@
         lines.push("*Recebimento:* retirada na DoSim");
       }
 
-      lines.push("", `*Produtos:* ${formatCurrency(productPrice)}`);
+      lines.push("", `*Produtos:* ${formatCents(productTotalCents)}`);
       if (isDelivery) {
-        lines.push(`*Frete:* ${formatCurrency(shipping)} (${shippingQuote.routeKm.toFixed(1).replace(".", ",")} km)`);
+        lines.push(`*Frete:* ${formatCents(shippingCents)} (${shippingQuote.routeKm.toFixed(1).replace(".", ",")} km)`);
       }
-      lines.push(`*Total estimado:* ${formatCurrency(productPrice + shipping)}`);
+      lines.push(`*Total estimado:* ${formatCents(productTotalCents + shippingCents)}`);
 
       if (normalizeText(fields.notes.value)) {
         lines.push("", `*Observações:* ${normalizeText(fields.notes.value)}`);
@@ -657,6 +749,8 @@
     const resetQuote = () => {
       form.reset();
       shippingQuote = null;
+      manualPrice = false;
+      fields.productPrice.value = "";
       fields.error.textContent = "";
       fields.status.textContent = "";
       fields.shippingStatus.textContent = "Preencha o endereço para calcular o frete.";
@@ -664,11 +758,12 @@
       updateFlavorOptions();
       updatePersonalizedVisibility();
       setDeliveryMode();
-      fields.productPrice.value = "";
       fields.customer.focus();
     };
 
     fields.type.addEventListener("change", () => {
+      manualPrice = false;
+      fields.packagingItem.value = "";
       updateProductOptions();
       updateFlavorOptions();
       updatePersonalizedVisibility();
@@ -676,13 +771,24 @@
       applySuggestedPrice();
     });
     fields.modality.addEventListener("change", () => {
+      manualPrice = false;
+      fields.packagingItem.value = "";
       updateProductOptions();
       updatePersonalizedVisibility();
       setDefaultQuantity();
       applySuggestedPrice();
     });
     fields.product.addEventListener("change", () => {
-      setDefaultQuantity();
+      const product = getSelectedProduct();
+      const sameUnit = previousProduct?.packageUnits === 1 && product?.packageUnits === 1;
+      previousProduct = product;
+      fields.packagingItem.value = "";
+      if (sameUnit) {
+        syncFromUnits();
+      } else {
+        manualPrice = false;
+        setDefaultQuantity();
+      }
       applySuggestedPrice();
     });
     fields.flavor.addEventListener("change", applySuggestedPrice);
@@ -708,7 +814,16 @@
       syncFromGrams();
       applySuggestedPrice();
     });
-    fields.productPrice.addEventListener("input", updateSummary);
+    fields.productPrice.addEventListener("input", () => {
+      manualPrice = Boolean(fields.productPrice.value);
+      updateSummary();
+    });
+    fields.resetPrice.addEventListener("click", () => {
+      manualPrice = false;
+      applySuggestedPrice();
+      fields.productPrice.focus();
+    });
+    fields.packagingItem.addEventListener("change", updatePackagingCost);
     fields.deliveryDate.addEventListener("change", updateSummary);
     form.querySelectorAll('input[name="quoteFulfillment"]').forEach((input) => input.addEventListener("change", setDeliveryMode));
     [fields.street, fields.number, fields.neighborhood, fields.city, fields.cep].forEach((input) => input.addEventListener("input", clearShippingQuote));
@@ -733,5 +848,6 @@
     updatePersonalizedVisibility();
     setDeliveryMode();
     updateSummary();
+    loadPackaging();
   });
 })();

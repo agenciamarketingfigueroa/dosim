@@ -77,6 +77,33 @@
     return refreshing;
   }
 
+  async function fotoProducao(tipo, id, arquivo) {
+    if (!["receitas", "insumos"].includes(tipo) || !/^[a-f0-9-]{36}$/i.test(id)) {
+      throw new Error("Cadastro de produção inválido.");
+    }
+    const token = await accessToken();
+    const rota = arquivo ? "object" : "object/authenticated";
+    let response;
+    try {
+      response = await fetch(`${config.url.replace(/\/$/, "")}/storage/v1/${rota}/dosim-fotos-producao/${tipo}/${id}`, {
+        method: arquivo ? "POST" : "GET",
+        headers: { apikey: config.publishableKey, Authorization: `Bearer ${token}`,
+          ...(arquivo ? { "Content-Type": arquivo.type, "x-upsert": "true", "Cache-Control": "max-age=0" } : {}) },
+        body: arquivo,
+        cache: "no-store",
+      });
+    } catch {
+      throw new Error("A conexão com as fotos de produção falhou.");
+    }
+    if (!arquivo && response.status === 404) return null;
+    if (!arquivo && response.status === 400) {
+      const erro = await response.json().catch(() => ({}));
+      if (String(erro.statusCode) === "404") return null;
+    }
+    if (!response.ok) throw new Error(arquivo ? "O banco não confirmou o envio da foto." : "A foto não pôde ser carregada.");
+    return arquivo ? null : response.blob();
+  }
+
   window.addEventListener("storage", event => {
     if (event.key === key && !event.newValue && !session()) location.replace("/area-interna");
   });
@@ -87,6 +114,7 @@
   const rpcPath = "/rest/v1/rpc/dosim_painel";
   globalThis.DoSimInternalAuth = Object.freeze({
     isAuthenticated: () => Boolean(session()),
+    fotoProducao,
     async authenticate(email, password, persist) {
       const data = await request("/auth/v1/token?grant_type=password", { email, password });
       await request(rpcPath, { painel: "orders" }, data.access_token);
@@ -109,6 +137,9 @@
     async custosProducao(body = {}) {
       return request("/rest/v1/rpc/dosim_custos_producao", body, await accessToken());
     },
+    async forno(body = {}) {
+      return request("/rest/v1/rpc/dosim_forno", body, await accessToken());
+    },
     async clientes(body = {}) {
       return request("/rest/v1/rpc/dosim_clientes", body, await accessToken());
     },
@@ -119,6 +150,9 @@
     },
     async pagamento(body) {
       return request("/rest/v1/rpc/dosim_pagamento", body, await accessToken());
+    },
+    async corrigirDataRecebimento(body) {
+      return request("/rest/v1/rpc/dosim_corrigir_data_recebimento", body, await accessToken());
     },
     async lembretes(body) {
       return request("/rest/v1/rpc/dosim_aparelho", body, await accessToken());

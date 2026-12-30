@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const ingredientes = document.querySelector("#ingredientes-receita");
   const modeloIngrediente = document.querySelector("#modelo-ingrediente");
   const adicionarIngrediente = document.querySelector("#adicionar-ingrediente");
+  const selecionarFoto = globalThis.DoSimFotosProducao.configurar(document.querySelector("#foto-receita"), "receitas");
   const quantidades = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
   const minutos = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2, style: "unit", unit: "minute" });
   const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
@@ -32,6 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderizarCaderno() {
     const receita = receitaAtual();
     detalhes.hidden = !receita;
+    selecionarFoto(receita?.id);
     if (!receita) return;
     receitaSelecionada = receita.id;
     texto("receita-titulo", receita.nome);

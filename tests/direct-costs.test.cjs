@@ -2,32 +2,65 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 require("../js/direct-costs.js");
-const { calcular } = globalThis.DoSimDirectCosts;
+require("../js/production-metrics.js");
+const { calcular, custoFornada } = globalThis.DoSimDirectCosts;
+const { summarize } = globalThis.DoSimProductionMetrics;
 
 const receita = [{ nome: "Farinha", quantidade: 250, unidade: "g" }];
-const compras = [{ nome: "farinha", quantidade: 1, unidade: "kg", preco: 12 }];
-const gastos = { energia_por_receita: 1, materiais_por_receita: 2, embalagem_por_biscoito: 0.089 };
+const compras = [
+  { id: "farinha", nome: "farinha", quantidade: 1, unidade: "kg", preco: 12, categoria: "ingrediente" },
+  { id: "papel", nome: "Papel", quantidade: 2, unidade: "m", preco: 4, categoria: "material" },
+  { id: "pacote", nome: "Saquinho", quantidade: 100, unidade: "un", preco: 24, categoria: "embalagem" },
+];
+const consumo = {
+  fornadas_por_receita: 0.5,
+  materiais: [{ insumo_id: "papel", quantidade: 100, unidade: "cm" }],
+  embalagem: { insumo_id: "pacote", unidades_por_embalagem: 4 },
+};
+const forno = { tempo_minutos: 32, preco_botijao: 132, capacidade_kg: 11, consumo_g_h: 100 };
 
-test("costs the amount used across compatible units and adds packaging after applying actual yield", () => {
-  const resultado = calcular(receita, compras, gastos, 20);
+test("uses registered costs, compatible units, shared gas and weighted sellable yield", () => {
+  const rendimento = summarize([
+    { massas: 1, biscoitos: 18, perdas: 2 },
+    { massas: 2, biscoitos: 47, perdas: 3 },
+    { massas: 1, biscoitos: 80, perdas: 0, corte_parcial: true },
+  ]);
+  const resultado = calcular(receita, compras, consumo, forno, rendimento.sellableCount / rendimento.recipeCount);
   assert.equal(resultado.ingredientesPorReceita, 3);
-  assert.equal(resultado.porReceita, 6);
-  assert.ok(Math.abs(resultado.porBiscoito - 0.389) < 1e-10);
+  assert.equal(resultado.materiaisPorReceita, 2);
+  assert.ok(Math.abs(resultado.gasPorReceita - 0.32) < 1e-10);
+  assert.equal(resultado.embalagemPorBiscoito, 0.06);
+  assert.ok(Math.abs(resultado.porReceita - 5.32) < 1e-10);
+  assert.ok(Math.abs(resultado.porBiscoito - 0.326) < 1e-10);
 });
 
-test("leaves missing prices, unknown amounts, and incompatible units pending", () => {
-  for (const unidades of ["ml", "colher de sopa"]) {
-    assert.equal(calcular([{ ...receita[0], unidade: unidades }], compras, gastos, 20).porBiscoito, null);
+test("requires cylinder capacity and measured consumption before costing gas", () => {
+  assert.ok(Math.abs(custoFornada(forno) - 0.64) < 1e-10);
+  for (const campo of ["capacidade_kg", "consumo_g_h", "preco_botijao", "tempo_minutos"]) {
+    const incompleto = { ...forno, [campo]: null };
+    assert.equal(custoFornada(incompleto), null);
+    assert.equal(calcular(receita, compras, consumo, incompleto, 20).porBiscoito, null);
   }
-  assert.equal(calcular([{ ...receita[0], quantidade: null }], compras, gastos, 20).porReceita, null);
-  assert.equal(calcular(receita, [{ ...compras[0], preco: null }], gastos, 20).porReceita, null);
-  assert.equal(calcular(receita, [], gastos, 20).ingredientesPorReceita, null);
-  assert.equal(calcular([], compras, gastos, 20).ingredientesPorReceita, null);
+  assert.equal(custoFornada({ tempo_minutos: 32, preco_botijao: 132 }), null);
 });
 
-test("distinguishes explicit zero costs from unknown costs and yields", () => {
-  assert.equal(calcular(receita, compras, { ...gastos, energia_por_receita: null }, 20).porReceita, null);
-  assert.equal(calcular(receita, compras, { ...gastos, embalagem_por_biscoito: null }, 20).porBiscoito, null);
-  assert.equal(calcular(receita, compras, { ...gastos, embalagem_por_biscoito: 0 }, 20).porBiscoito, 0.3);
-  assert.equal(calcular(receita, compras, gastos, 0).porBiscoito, null);
+test("leaves missing prices, unknown amounts, missing associations and incompatible units pending", () => {
+  for (const unidade of ["ml", "colher de sopa"]) {
+    assert.equal(calcular([{ ...receita[0], unidade }], compras, consumo, forno, 20).porBiscoito, null);
+  }
+  assert.equal(calcular([{ ...receita[0], quantidade: null }], compras, consumo, forno, 20).porReceita, null);
+  const semPreco = compras.map(insumo => ({ ...insumo, preco: null }));
+  assert.equal(calcular(receita, semPreco, consumo, forno, 20).porReceita, null);
+  assert.equal(calcular([], compras, consumo, forno, 20).ingredientesPorReceita, null);
+  assert.equal(calcular(receita, compras, { ...consumo, materiais: null }, forno, 20).porBiscoito, null);
+  assert.equal(calcular(receita, compras, { ...consumo, embalagem: null }, forno, 20).porBiscoito, null);
+  assert.equal(calcular(receita, compras, consumo, forno, 0).porBiscoito, null);
+  const antigo = { energia_por_receita: 8, materiais_por_receita: 2, embalagem_por_biscoito: 1 };
+  assert.equal(calcular(receita, compras, antigo, forno, 20).porBiscoito, null);
+});
+
+test("distinguishes explicit nonapplicability from unknown costs", () => {
+  const semExtras = { materiais: [], embalagem: { sem_embalagem: true }, fornadas_por_receita: 0 };
+  assert.equal(calcular(receita, compras, semExtras, null, 20).porBiscoito, 0.15);
+  assert.equal(calcular(receita, compras, { ...semExtras, fornadas_por_receita: null }, null, 20).porBiscoito, null);
 });

@@ -35,6 +35,9 @@
   ];
   const PACKAGE_SIZES = ["200 g", "300 g", "500 g", "Outra"];
   const CHART_COLORS = ["#6f4e37", "#b98567", "#52745c", "#d2a85e", "#8c7188", "#67838a"];
+  const BRASILIA_DAY = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  });
 
   document.addEventListener("DOMContentLoaded", async () => {
     const auth = globalThis.DoSimInternalAuth;
@@ -134,6 +137,10 @@
     const receiptForm = document.querySelector("[data-cash-receipt-form]");
     const receiptDate = document.querySelector("[data-cash-receipt-date]");
     const receiptMethod = document.querySelector("[data-cash-receipt-method]");
+    const receiptMethodField = document.querySelector("[data-cash-receipt-method-field]");
+    const receiptSummary = document.querySelector("[data-cash-receipt-summary]");
+    const receiptTitle = document.querySelector("#receipt-title");
+    const receiptSubmit = document.querySelector("[data-cash-receipt-submit]");
     receiptMethod.add(new Option("Selecione", ""));
     PAYMENT_METHODS.forEach(method => receiptMethod.add(new Option(method, method)));
     let receiving = null;
@@ -370,6 +377,7 @@
               </div>
               <strong class="cash-entry-value">${entry.type === "expense" ? "−" : entry.type === "sale" ? "+" : ""} ${formatMoney(entry.amountCents)}</strong>
               <div class="cash-entry-actions">
+                ${entry.type === "sale" ? `<button class="order-action" type="button" data-cash-correct-date="${escapeHtml(entry.id)}">Corrigir data de recebimento</button>` : ""}
                 ${entry.order ? `<a class="order-action" href="/pedidos/?pedido=${encodeURIComponent(entry.order.id)}">Abrir pedido</a>
                 <button class="order-action" type="button" data-cash-receipt="${escapeHtml(entry.id)}">${entry.type === "receivable" ? "Confirmar pagamento" : "Desfazer recebimento"}</button>` : `
                 <button class="order-action" type="button" data-cash-edit="${escapeHtml(entry.id)}">Editar</button>
@@ -803,19 +811,55 @@
       renderAll();
       showToast(payment ? "Pagamento confirmado no saldo." : "Pedido voltou para A receber.");
     };
+
+    const openReceipt = entry => {
+      const correction = entry.type === "sale";
+      receiving = entry;
+      receiptForm.reset();
+      receiptDate.value = correction ? entry.date : getLocalDateKey();
+      receiptMethodField.hidden = receiptMethod.disabled = correction;
+      receiptTitle.textContent = correction ? "Corrigir data de recebimento" : "Confirmar pagamento";
+      receiptSubmit.textContent = correction ? "Salvar data" : "Confirmar pagamento";
+      receiptSummary.textContent = [entry.description, formatMoney(entry.amountCents), correction && entry.paymentMethod].filter(Boolean).join(" · ");
+      receiptDialog.showModal();
+    };
+
     receiptDialog.querySelector("[data-cash-receipt-cancel]").onclick = () => receiptDialog.close();
+    receiptDialog.addEventListener("close", () => { receiving = null; });
     receiptForm.addEventListener("submit", async event => {
       event.preventDefault();
-      if (!receiving || !isValidDate(receiptDate.value) || !PAYMENT_METHODS.includes(receiptMethod.value)) return;
+      const date = receiptDate.value;
+      const method = receiptMethod.value;
+      if (!receiving || !isValidDate(date)) return;
       const entry = receiving;
-      receiving = null;
+      if (entry.type !== "sale" && !PAYMENT_METHODS.includes(method)) return;
       receiptDialog.close();
-      await recordPayment(entry, { date: receiptDate.value, method: receiptMethod.value });
+      if (entry.type !== "sale") {
+        await recordPayment(entry, { date, method });
+        return;
+      }
+      if (date === entry.date) return;
+      const next = await store.corrigirDataRecebimento(entry, date);
+      if (!next) return;
+      state = next;
+      if (selectedMonth) selectedMonth = date.slice(0, 7);
+      if (editingId === entry.id) {
+        editingEntry = state.entries.find(item => item.id === entry.id);
+        dateInput.value = date;
+      }
+      renderAll();
+      showToast("Data de recebimento corrigida.");
     });
 
     list.addEventListener("click", async (event) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
+      const dateButton = target.closest("[data-cash-correct-date]");
+      if (dateButton) {
+        const entry = state.entries.find(item => item.id === dateButton.dataset.cashCorrectDate);
+        if (entry?.type === "sale") openReceipt(entry);
+        return;
+      }
       const receiptButton = target.closest("[data-cash-receipt]");
       if (receiptButton) {
         const entry = state.entries.find(item => item.id === receiptButton.dataset.cashReceipt);
@@ -826,11 +870,7 @@
           }
           return;
         }
-        receiving = entry;
-        receiptForm.reset();
-        receiptDate.value = getLocalDateKey();
-        receiptDialog.querySelector("[data-cash-receipt-summary]").textContent = `${entry.description} · ${formatMoney(entry.amountCents)}`;
-        receiptDialog.showModal();
+        openReceipt(entry);
         return;
       }
       const editButton = target.closest("[data-cash-edit]");
@@ -871,10 +911,7 @@
   });
 
   function getLocalDateKey() {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${now.getFullYear()}-${month}-${day}`;
+    return BRASILIA_DAY.format(new Date());
   }
 
   function isValidDate(value) {

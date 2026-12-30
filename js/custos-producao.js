@@ -9,43 +9,128 @@ document.addEventListener("DOMContentLoaded", () => {
   const selecaoInsumo = document.querySelector("#insumo-selecao");
   const formInsumo = document.querySelector("#insumo-form");
   const formGastos = document.querySelector("#gastos-form");
+  const formForno = document.querySelector("#forno-form");
+  const materiaisReceita = document.querySelector("#materiais-receita");
+  const modeloMaterial = document.querySelector("#modelo-material");
+  const adicionarMaterial = document.querySelector("#adicionar-material");
+  const selecionarFoto = globalThis.DoSimFotosProducao.configurar(document.querySelector("#foto-insumo"), "insumos");
   const status = document.querySelector("#custos-status");
   const recarregar = document.querySelector("#recarregar-custos");
-  const camposGastos = ["energia_por_receita", "materiais_por_receita", "embalagem_por_biscoito"];
+  const camposForno = ["tempo_minutos", "preco_botijao", "capacidade_kg", "consumo_g_h"];
+  const camposLegados = ["energia_por_receita", "materiais_por_receita", "embalagem_por_biscoito"];
   const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 });
   const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
-  const custo = valor => valor == null ? "Pendente" : reais.format(valor);
+  const custo = valor => valor == null ? "Pendente de preenchimento" : reais.format(valor);
   const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
   const numero = input => input.value === "" ? null : input.valueAsNumber;
-  let receitas, gastos, insumos, lotes, rascunhoInsumo, tentativa;
+  let receitas, gastos, insumos, lotes, forno, rascunhoInsumo, tentativa;
   let ocupado = false;
 
   function definirOcupado(valor) {
     ocupado = valor;
     formInsumo.inert = ocupado || !insumos;
-    formGastos.inert = ocupado || !gastos || !selecaoReceita.value;
+    formGastos.inert = ocupado || !gastos || !insumos || !selecaoReceita.value;
+    formForno.inert = ocupado || !forno;
     selecaoReceita.disabled = ocupado || !receitas?.length;
     recarregar.disabled = ocupado;
+  }
+
+  function opcoesDeInsumo(categoria) {
+    return (insumos ?? []).filter(item => item.categoria === categoria && (categoria !== "embalagem" || item.unidade === "un"));
+  }
+
+  function preencherOpcoes(select, padrao, opcoes, valor) {
+    select.replaceChildren(...padrao, ...opcoes.map(item => new Option(item.nome, item.id)));
+    if (valor && !Array.from(select.options).some(opcao => opcao.value === valor)) {
+      select.add(new Option("Insumo precisa ser recategorizado", valor));
+    }
+    select.value = valor;
+  }
+
+  function atualizarEmbalagem() {
+    const selecao = formGastos.elements.embalagem;
+    const comEmbalagem = Boolean(selecao.value && selecao.value !== "sem");
+    document.querySelector("#rendimento-embalagem").hidden = !comEmbalagem;
+    formGastos.elements.unidades_por_embalagem.disabled = !comEmbalagem;
+    formGastos.elements.unidades_por_embalagem.required = comEmbalagem;
+  }
+
+  function atualizarMateriais() {
+    const semMateriais = formGastos.elements.sem_materiais.checked;
+    materiaisReceita.hidden = semMateriais;
+    for (const campo of materiaisReceita.querySelectorAll("input, select, button")) campo.disabled = semMateriais;
+    adicionarMaterial.disabled = semMateriais || materiaisReceita.childElementCount >= 100 || !opcoesDeInsumo("material").length;
+  }
+
+  function incluirMaterial(item = {}, focar = false) {
+    const linha = modeloMaterial.content.firstElementChild.cloneNode(true);
+    const selecao = linha.querySelector('[data-material="insumo_id"]');
+    const unidade = linha.querySelector('[data-material="unidade"]');
+    unidade.replaceChildren(...Array.from(formInsumo.elements.unidade.options, opcao => opcao.cloneNode(true)));
+    preencherOpcoes(selecao, [new Option("Selecione", "")], opcoesDeInsumo("material"), item.insumo_id ?? "");
+    unidade.value = item.unidade ?? "";
+    linha.querySelector('[data-material="quantidade"]').value = item.quantidade ?? "";
+    linha.querySelector("button").onclick = () => {
+      linha.remove();
+      atualizarMateriais();
+      adicionarMaterial.focus();
+    };
+    materiaisReceita.append(linha);
+    atualizarMateriais();
+    if (focar) selecao.focus();
+  }
+
+  function atualizarVinculos() {
+    const embalagem = formGastos.elements.embalagem;
+    preencherOpcoes(embalagem, [new Option("Pendente de preenchimento", ""), new Option("Sem embalagem", "sem")],
+      opcoesDeInsumo("embalagem"), embalagem.value);
+    for (const selecao of materiaisReceita.querySelectorAll('[data-material="insumo_id"]')) {
+      preencherOpcoes(selecao, [new Option("Selecione", "")], opcoesDeInsumo("material"), selecao.value);
+    }
+    atualizarMateriais();
+    atualizarEmbalagem();
+  }
+
+  function preencherConsumo(configuracao) {
+    const { embalagem, materiais, fornadas_por_receita } = configuracao ?? {};
+    formGastos.elements.fornadas_por_receita.value = fornadas_por_receita ?? "";
+    formGastos.elements.unidades_por_embalagem.value = embalagem?.unidades_por_embalagem ?? "";
+    preencherOpcoes(formGastos.elements.embalagem, [new Option("Pendente de preenchimento", ""), new Option("Sem embalagem", "sem")],
+      opcoesDeInsumo("embalagem"), embalagem?.sem_embalagem ? "sem" : (embalagem?.insumo_id ?? ""));
+    atualizarEmbalagem();
+    materiaisReceita.replaceChildren();
+    formGastos.elements.sem_materiais.checked = Array.isArray(materiais) && materiais.length === 0;
+    for (const item of materiais ?? []) incluirMaterial(item);
+    atualizarMateriais();
+  }
+
+  function preencherForno() {
+    for (const campo of camposForno) formForno.elements[campo].value = forno?.[campo] ?? "";
   }
 
   function renderizarCusto(atualizarFormulario = false) {
     const receita = receitas?.find(item => item.id === selecaoReceita.value);
     const extras = gastos?.find(item => item.receita_id === receita?.id) ?? {};
+    const modelo = globalThis.DoSimDirectCosts;
     document.querySelector("#custo-resultado").hidden = !receita;
     document.querySelector("#custos-sem-receita").hidden = receitas?.length !== 0;
-    if (atualizarFormulario) {
-      for (const campo of camposGastos) formGastos.elements[campo].value = extras[campo] ?? "";
-    }
+    texto("custo-fornada", custo(modelo.custoFornada(forno)));
+    if (atualizarFormulario) preencherConsumo(extras.configuracao);
     texto("gastos-nome", receita?.nome ?? "Selecione uma receita para registrar seus gastos.");
-    formGastos.inert = ocupado || !gastos || !receita;
+    formGastos.inert = ocupado || !gastos || !insumos || !receita;
     if (!receita) return;
 
     const producao = lotes && globalThis.DoSimProductionMetrics.summarize(lotes.filter(lote => lote.receita_id === receita.id));
     const rendimento = producao?.sellableCount > 0 ? producao.sellableCount / producao.recipeCount : null;
-    const dados = globalThis.DoSimDirectCosts.calcular(receita.ingredientes, insumos ?? [], extras, rendimento);
+    const dados = modelo.calcular(receita.ingredientes, insumos ?? [], extras.configuracao, forno, rendimento);
     texto("custo-ingredientes", custo(dados.ingredientesPorReceita));
+    texto("custo-materiais", custo(dados.materiaisPorReceita));
+    texto("custo-gas", custo(dados.gasPorReceita));
+    texto("custo-embalagem", custo(dados.embalagemPorBiscoito));
     texto("custo-total-receita", custo(dados.porReceita));
     texto("custo-direto-biscoito", custo(dados.porBiscoito));
+    document.querySelector("#custo-legado").hidden = camposLegados.every(campo => extras[campo] == null);
+    for (const campo of camposLegados) texto(`legado-${campo}`, custo(extras[campo]));
     const lotesNaMedia = producao?.productionCount === 1 ? "1 lote" : `${producao?.productionCount} lotes`;
     const baseRendimento = rendimento == null
       ? "Para calcular o custo por biscoito, registre lotes com rendimento vendável no Diário de produção."
@@ -70,8 +155,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function preencherInsumo() {
     rascunhoInsumo = selecaoInsumo.value || crypto.randomUUID();
     const item = insumos?.find(insumo => insumo.id === selecaoInsumo.value);
+    selecionarFoto(item?.id);
     formInsumo.elements.nome.setCustomValidity("");
-    for (const campo of ["nome", "quantidade", "unidade", "preco"]) formInsumo.elements[campo].value = item?.[campo] ?? "";
+    for (const campo of ["nome", "quantidade", "unidade", "preco", "categoria"]) formInsumo.elements[campo].value = item?.[campo] ?? "";
   }
 
   function renderizarInsumos(id = selecaoInsumo.value) {
@@ -85,8 +171,8 @@ document.addEventListener("DOMContentLoaded", () => {
     definirOcupado(true);
     status.textContent = "Carregando informações de produção…";
     const id = selecaoReceita.value;
-    const dados = await Promise.allSettled([auth.receitas(), auth.custosProducao(), auth.insumos(), auth.producao()]);
-    [receitas, gastos, insumos, lotes] = dados.map(resultado => resultado.value);
+    const dados = await Promise.allSettled([auth.receitas(), auth.custosProducao(), auth.insumos(), auth.producao(), auth.forno()]);
+    [receitas, gastos, insumos, lotes, forno] = dados.map(resultado => resultado.value);
     const erro = dados.find(resultado => resultado.status === "rejected");
     status.textContent = erro?.reason.message ?? "";
     recarregar.hidden = !erro;
@@ -95,6 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const nomes = new Set((receitas ?? []).flatMap(receita => receita.ingredientes.map(item => item.nome)));
     document.querySelector("#nomes-ingredientes").replaceChildren(...[...nomes].sort().map(nome => new Option(nome, nome)));
     renderizarInsumos();
+    preencherForno();
     renderizarCusto(true);
     definirOcupado(false);
   }
@@ -118,6 +205,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   selecaoReceita.onchange = () => renderizarCusto(true);
   selecaoInsumo.onchange = preencherInsumo;
+  formGastos.elements.embalagem.onchange = atualizarEmbalagem;
+  formGastos.elements.sem_materiais.onchange = atualizarMateriais;
+  adicionarMaterial.onclick = () => incluirMaterial({}, true);
   recarregar.onclick = carregar;
   formInsumo.elements.nome.oninput = () => formInsumo.elements.nome.setCustomValidity("");
   formInsumo.onsubmit = event => {
@@ -138,11 +228,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const anterior = insumos.find(item => item.id === selecaoInsumo.value)?.versao ?? null;
     gravar(auth.insumos, {
-      insumo: rascunhoInsumo, anterior, nome, unidade: formInsumo.elements.unidade.value,
+      insumo: rascunhoInsumo, anterior, nome, unidade: formInsumo.elements.unidade.value, categoria: formInsumo.elements.categoria.value,
       quantidade: numero(formInsumo.elements.quantidade), preco: numero(formInsumo.elements.preco),
     }, lista => {
       insumos = lista;
       renderizarInsumos(rascunhoInsumo);
+      atualizarVinculos();
     });
   };
   formGastos.onsubmit = event => {
@@ -150,9 +241,27 @@ document.addEventListener("DOMContentLoaded", () => {
     if (ocupado || !selecaoReceita.value) return;
     const receita = selecaoReceita.value;
     const anterior = gastos.find(item => item.receita_id === receita)?.versao ?? null;
-    const valores = { receita, anterior };
-    for (const campo of camposGastos) valores[campo] = numero(formGastos.elements[campo]);
-    gravar(auth.custosProducao, valores, lista => { gastos = lista; });
+    const materiais = Array.from(materiaisReceita.children, linha => ({
+      insumo_id: linha.querySelector('[data-material="insumo_id"]').value,
+      quantidade: numero(linha.querySelector('[data-material="quantidade"]')),
+      unidade: linha.querySelector('[data-material="unidade"]').value,
+    }));
+    const embalagem = formGastos.elements.embalagem.value;
+    const configuracao = {
+      fornadas_por_receita: numero(formGastos.elements.fornadas_por_receita),
+      materiais: formGastos.elements.sem_materiais.checked ? [] : (materiais.length ? materiais : null),
+      embalagem: embalagem === "sem" ? { sem_embalagem: true } : (embalagem ? {
+        insumo_id: embalagem, unidades_por_embalagem: numero(formGastos.elements.unidades_por_embalagem),
+      } : null),
+    };
+    gravar(auth.custosProducao, { receita, anterior, configuracao }, lista => { gastos = lista; });
+  };
+  formForno.onsubmit = event => {
+    event.preventDefault();
+    if (ocupado || !forno) return;
+    const valores = { anterior: forno.versao };
+    for (const campo of camposForno) valores[campo] = numero(formForno.elements[campo]);
+    gravar(auth.forno, valores, atual => { forno = atual; });
   };
 
   document.querySelector("[data-custos-producao]").hidden = false;

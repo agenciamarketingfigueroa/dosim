@@ -105,6 +105,10 @@
         const result = await write({ venda, pagamento }, DoSimInternalAuth.pagamento);
         return result?.state;
       },
+      async corrigirDataRecebimento(venda, nova_data) {
+        const result = await write({ venda, nova_data }, DoSimInternalAuth.corrigirDataRecebimento);
+        return result?.state;
+      },
       async importBackup(source) {
         if (!confirm(`Adicionar os registros deste arquivo (${source[painel].length}) ao painel compartilhado? Os existentes serão preservados.`)) return null;
         const result = await merge(source);

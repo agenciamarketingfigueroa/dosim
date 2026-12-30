@@ -9,28 +9,54 @@
   const quantidadeValida = quantidade => Number.isFinite(quantidade) && quantidade > 0;
   const custoValido = custo => Number.isFinite(custo) && custo >= 0;
 
-  function custoIngrediente(ingrediente, compra) {
-    if (!compra || !quantidadeValida(ingrediente.quantidade) || !quantidadeValida(compra.quantidade) || !custoValido(compra.preco)) return null;
-    const uso = chave(ingrediente.unidade);
+  function custoDoInsumo(item, compra) {
+    if (!compra || !quantidadeValida(item.quantidade) || !quantidadeValida(compra.quantidade) || !custoValido(compra.preco)) return null;
+    const uso = chave(item.unidade);
     const compraUnidade = chave(compra.unidade);
     if (!Object.hasOwn(unidades, uso) || !Object.hasOwn(unidades, compraUnidade)) return null;
     const unidadeUsada = unidades[uso];
     const unidadeComprada = unidades[compraUnidade];
     if (unidadeUsada.tipo !== unidadeComprada.tipo) return null;
-    return compra.preco * (ingrediente.quantidade * unidadeUsada.fator) / (compra.quantidade * unidadeComprada.fator);
+    return compra.preco * (item.quantidade * unidadeUsada.fator) / (compra.quantidade * unidadeComprada.fator);
   }
 
-  function calcular(ingredientes, insumos, gastos, rendimento) {
-    const compras = new Map(insumos.map(insumo => [chave(insumo.nome), insumo]));
-    const itens = ingredientes.map(item => ({ nome: item.nome, custo: custoIngrediente(item, compras.get(chave(item.nome))) }));
-    const ingredientesPorReceita = itens.length && itens.every(item => item.custo != null)
-      ? itens.reduce((total, item) => total + item.custo, 0) : null;
-    const componentes = [ingredientesPorReceita, gastos.energia_por_receita, gastos.materiais_por_receita];
-    const porReceita = componentes.every(custoValido) ? componentes.reduce((total, custo) => total + custo, 0) : null;
-    const porBiscoito = porReceita != null && quantidadeValida(rendimento) && custoValido(gastos.embalagem_por_biscoito)
-      ? porReceita / rendimento + gastos.embalagem_por_biscoito : null;
-    return { itens, ingredientesPorReceita, porReceita, porBiscoito };
+  function custoFornada(forno) {
+    const { tempo_minutos, preco_botijao, capacidade_kg, consumo_g_h } = forno ?? {};
+    if (!custoValido(preco_botijao) || ![tempo_minutos, capacidade_kg, consumo_g_h].every(quantidadeValida)) return null;
+    return (preco_botijao / capacidade_kg) * (consumo_g_h / 1000) * (tempo_minutos / 60);
   }
 
-  globalThis.DoSimDirectCosts = Object.freeze({ calcular });
+  function somarCustos(valores) {
+    return valores.every(custoValido) ? valores.reduce((total, valor) => total + valor, 0) : null;
+  }
+
+  function calcular(ingredientes, insumos, configuracao, forno, rendimento) {
+    const { materiais, embalagem, fornadas_por_receita } = configuracao ?? {};
+    const compras = new Map(insumos.map(insumo => [insumo.id, insumo]));
+    const comprasIngredientes = new Map(insumos.filter(insumo => !insumo.categoria || insumo.categoria === "ingrediente")
+      .map(insumo => [chave(insumo.nome), insumo]));
+    const itens = ingredientes.map(item => ({ nome: item.nome, custo: custoDoInsumo(item, comprasIngredientes.get(chave(item.nome))) }));
+    const ingredientesPorReceita = itens.length ? somarCustos(itens.map(item => item.custo)) : null;
+    const materiaisPorReceita = Array.isArray(materiais) ? somarCustos(materiais.map(item => {
+      const compra = compras.get(item.insumo_id);
+      return compra?.categoria === "material" ? custoDoInsumo(item, compra) : null;
+    })) : null;
+    const precoFornada = custoFornada(forno);
+    const gasPorReceita = fornadas_por_receita === 0 ? 0 : quantidadeValida(fornadas_por_receita) && precoFornada != null
+      ? fornadas_por_receita * precoFornada : null;
+
+    let embalagemPorBiscoito = embalagem?.sem_embalagem === true ? 0 : null;
+    const compraEmbalagem = compras.get(embalagem?.insumo_id);
+    if (compraEmbalagem?.categoria === "embalagem" && Number.isSafeInteger(embalagem.unidades_por_embalagem) && embalagem.unidades_por_embalagem > 0) {
+      const precoPacote = custoDoInsumo({ quantidade: 1, unidade: "un" }, compraEmbalagem);
+      if (precoPacote != null) embalagemPorBiscoito = precoPacote / embalagem.unidades_por_embalagem;
+    }
+
+    const porReceita = somarCustos([ingredientesPorReceita, materiaisPorReceita, gasPorReceita]);
+    const porBiscoito = porReceita != null && quantidadeValida(rendimento) && embalagemPorBiscoito != null
+      ? porReceita / rendimento + embalagemPorBiscoito : null;
+    return { itens, ingredientesPorReceita, materiaisPorReceita, gasPorReceita, embalagemPorBiscoito, porReceita, porBiscoito };
+  }
+
+  globalThis.DoSimDirectCosts = Object.freeze({ calcular, custoFornada });
 })();

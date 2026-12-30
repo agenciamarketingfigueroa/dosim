@@ -30,10 +30,11 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=8" defer></script>
-    <script src="/js/receitas.js?v=2" defer></script>
+    <script src="/js/internal-auth.js?v=9" defer></script>
+    <script src="/js/fotos-producao.js?v=1" defer></script>
+    <script src="/js/receitas.js?v=3" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=2" />
+    <link rel="stylesheet" href="/css/receitas.css?v=3" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -147,6 +148,15 @@
               <section class="receitas-painel" aria-labelledby="receita-preparo-titulo">
                 <h3 id="receita-preparo-titulo">Modo de preparo</h3>
                 <p id="receita-preparo"></p>
+                <div class="foto-producao" id="foto-receita" hidden>
+                  <img alt="Foto interna da receita" hidden />
+                  <form>
+                    <label class="orders-field"><span>Foto interna da receita</span>
+                      <input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                    <button class="order-action" type="submit">Salvar foto da receita</button>
+                  </form>
+                  <p class="receitas-nota" role="status"></p>
+                </div>
               </section>
             </div>
           </section>
