@@ -28,12 +28,14 @@
     />
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/css/pedidos.css" />
-    <link rel="stylesheet" href="/css/orcamentos.css?v=20261116-1" />
+    <link rel="stylesheet" href="/css/orcamentos.css?v=20261230-1" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=9" defer></script>
+    <script src="/js/internal-auth.js?v=11" defer></script>
+    <script src="/js/production-metrics.js?v=2" defer></script>
+    <script src="/js/direct-costs.js?v=4" defer></script>
     <script src="/js/orcamentos-precos.js?v=1" defer></script>
-    <script src="/js/orcamentos.js?v=20261229-1" defer></script>
+    <script src="/js/orcamentos.js?v=20261230-1" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page quote-page">
@@ -164,6 +166,29 @@
                 <p>Custo registrado <strong data-quote-packaging-cost-total>Pendente de preenchimento</strong></p>
                 <small>Referência interna calculada com o preço de compra cadastrado em Custos de Produção.</small>
               </section>
+
+              <details class="quote-packaging-costs quote-production-costs" data-quote-production-costs hidden>
+                <summary>Referência interna de custo direto</summary>
+                <p>Consulte uma receita e um padrão de produção. A referência não inclui mão de obra nem altera o preço do orçamento.</p>
+                <div class="quote-fields-two">
+                  <label class="orders-field">
+                    <span>Receita</span>
+                    <select data-quote-production-recipe disabled><option value="">Selecione a receita</option></select>
+                  </label>
+                  <label class="orders-field">
+                    <span>Padrão de produção</span>
+                    <select data-quote-production-pattern disabled><option value="">Selecione o padrão</option></select>
+                  </label>
+                </div>
+                <p role="status" data-quote-production-cost-status></p>
+                <button class="order-action" type="button" data-quote-production-cost-retry hidden>Tentar carregar novamente</button>
+                <dl class="quote-summary-list" data-quote-production-results hidden>
+                  <div><dt>Rendimento vendável</dt><dd data-quote-production-yield></dd></div>
+                  <div><dt>Custo por receita</dt><dd data-quote-production-recipe-cost></dd></div>
+                  <div><dt>Por biscoito sem embalagem</dt><dd data-quote-production-unpacked-cost></dd></div>
+                  <div><dt>Por biscoito com a embalagem do padrão</dt><dd data-quote-production-packed-cost></dd></div>
+                </dl>
+              </details>
 
               <div class="quote-fields-two">
                 <label class="orders-field">

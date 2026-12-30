@@ -2,6 +2,8 @@
   const STORAGE_KEY = "dosim_orders_v1";
   const { formatMoney, formatInputMoney, parseMoney, PAYMENT_METHODS } = DoSimValores;
   const { isValidTime, compare: compareDelivery } = DoSimOrderSchedule;
+  const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+  const historico = "historico";
   const PACKAGING = ["Individual", "3x Sim", "Sem Embalagem", "Outro formato"];
   const FLAVORS = [
     "Tradicional",
@@ -68,6 +70,7 @@
     const details = document.querySelector("[data-orders-packaging-details]");
     const detailsField = document.querySelector("[data-packaging-details]");
     const flavorsContainer = document.querySelector("[data-orders-flavors]");
+    const productionStatus = document.querySelector("[data-orders-production-status]");
     const formError = document.querySelector("[data-orders-form-error]");
     const formTitle = document.querySelector("[data-orders-form-title]");
     const formEyebrow = document.querySelector("[data-orders-form-eyebrow]");
@@ -104,6 +107,8 @@
     let editingOrder = null;
     let editingId = null;
     let toastTimer = null;
+    let recipes = [];
+    let productionPatterns = [];
 
     const formatOrderNumber = (number) => `DS-${String(number).padStart(4, "0")}`;
 
@@ -156,6 +161,16 @@
               <input type="number" min="1" step="1" value="1" data-flavor-qty="${index}" disabled aria-label="Quantidade de ${escapeHtml(flavor)}" />
               <button type="button" data-flavor-step="${index}" data-step="1" disabled aria-label="Aumentar ${escapeHtml(flavor)}">+</button>
             </div>
+            <div class="orders-flavor-production" data-flavor-production hidden>
+              <label class="orders-field">
+                <span>Receita (opcional)</span>
+                <select data-flavor-recipe disabled aria-label="Receita para ${escapeHtml(flavor)}"></select>
+              </label>
+              <label class="orders-field">
+                <span>Padrão (opcional)</span>
+                <select data-flavor-pattern disabled aria-label="Padrão para ${escapeHtml(flavor)}"></select>
+              </label>
+            </div>
           </div>
         `
       ).join("");
@@ -170,19 +185,79 @@
 
       row.classList.toggle("is-selected", checkbox.checked);
       quantity.disabled = !checkbox.checked;
+      row.querySelector("[data-flavor-production]").hidden = !checkbox.checked;
+      row.querySelector("[data-flavor-recipe]").disabled = !checkbox.checked || !recipes.length;
+      row.querySelector("[data-flavor-pattern]").disabled = !checkbox.checked;
       stepButtons.forEach((button) => {
         if (button instanceof HTMLButtonElement) button.disabled = !checkbox.checked;
       });
     };
 
-    const collectItems = () =>
-      FLAVORS.map((flavor, index) => {
-        const checkbox = flavorsContainer.querySelector(`[data-flavor-check="${index}"]`);
-        const quantity = flavorsContainer.querySelector(`[data-flavor-qty="${index}"]`);
-        if (!(checkbox instanceof HTMLInputElement) || !(quantity instanceof HTMLInputElement) || !checkbox.checked) return null;
-        const parsedQuantity = Number.parseInt(quantity.value, 10);
-        return { flavor, quantity: Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1 };
-      }).filter(Boolean);
+    const patternLabel = DoSimProductionPatterns.label;
+    const flavorRows = () => flavorsContainer.querySelectorAll("[data-flavor-row]");
+
+    function setProductionSelection(select, options, selected, placeholder) {
+      select.replaceChildren(new Option(placeholder, "", true), ...options.map(item => new Option(item.label, item.id)));
+      if (selected && !options.some(item => item.id === selected)) select.add(new Option("Vínculo salvo", selected));
+      select.value = selected ?? "";
+    }
+
+    function populateProduction(row, item) {
+      setProductionSelection(row.querySelector("[data-flavor-recipe]"), recipes,
+        item?.recipeId, "Selecione a receita");
+      setProductionSelection(row.querySelector("[data-flavor-pattern]"), [
+        { id: historico, label: `${patternLabel(null)} · Histórico` }, ...productionPatterns,
+      ],
+        item?.productionPatternId, "Selecione o padrão");
+    }
+
+    const productionLabel = (item) => {
+      if (!item.productionPatternId) return "";
+      const recipe = recipes.find(recipe => recipe.id === item.recipeId)?.label;
+      if (item.productionPatternId === historico) return [recipe, patternLabel(null), "Histórico"].filter(Boolean).join(" · ");
+      const pattern = productionPatterns.find(pattern => pattern.id === item.productionPatternId)?.label;
+      return recipe && pattern ? `${recipe} · ${pattern}` : "Produção vinculada";
+    };
+
+    async function loadProductionCatalog() {
+      const [recipeResult, patternResult] = await Promise.allSettled([auth.receitas(), auth.padroesProducao()]);
+      if (Array.isArray(recipeResult.value)) recipes = recipeResult.value.map(item => ({ id: item.id, label: item.nome }));
+      if (Array.isArray(patternResult.value)) productionPatterns = patternResult.value.map(item => ({ id: item.id, label: patternLabel(item) }));
+      if (recipeResult.status === "rejected" || patternResult.status === "rejected") {
+        productionStatus.textContent = "O catálogo de produção está indisponível. Você pode registrar o pedido e informar o padrão depois.";
+      } else if (!recipes.length || !productionPatterns.length) {
+        productionStatus.textContent = "Cadastre uma receita e um padrão de produção para vincular ao pedido.";
+      }
+      productionStatus.hidden = !productionStatus.textContent;
+      flavorRows().forEach((row, index) => {
+        populateProduction(row, {
+          recipeId: row.querySelector("[data-flavor-recipe]").value,
+          productionPatternId: row.querySelector("[data-flavor-pattern]").value,
+        });
+        updateFlavorRow(index);
+      });
+      renderOrders();
+    }
+
+    function collectItems() {
+      const items = [];
+      for (const row of flavorRows()) {
+        const checkbox = row.querySelector("[data-flavor-check]");
+        if (!checkbox.checked) continue;
+        const flavor = checkbox.value;
+        const parsedQuantity = Number.parseInt(row.querySelector("[data-flavor-qty]").value, 10);
+        const recipe = row.querySelector("[data-flavor-recipe]");
+        const pattern = row.querySelector("[data-flavor-pattern]");
+        if (pattern.value !== historico && Boolean(recipe.value) !== Boolean(pattern.value)) {
+          formError.textContent = `Em ${flavor}, selecione a receita e o padrão. No histórico, a receita é opcional.`;
+          (recipe.value ? pattern : recipe).focus();
+          return null;
+        }
+        const assignment = pattern.value ? { productionPatternId: pattern.value, ...(recipe.value ? { recipeId: recipe.value } : {}) } : {};
+        items.push({ flavor, quantity: Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1, ...assignment });
+      }
+      return items;
+    }
 
     const updatePackaging = () => {
       const other = packaging.value === "Outro formato";
@@ -211,7 +286,10 @@
       selectClient();
       amountInput.readOnly = false;
       updatePackaging();
-      Array.from(flavorsContainer.querySelectorAll("[data-flavor-row]")).forEach((_, index) => updateFlavorRow(index));
+      flavorRows().forEach((row, index) => {
+        populateProduction(row);
+        updateFlavorRow(index);
+      });
       if (formError instanceof HTMLElement) formError.textContent = "";
       if (formTitle instanceof HTMLElement) formTitle.textContent = "Adicionar pedido";
       if (formEyebrow instanceof HTMLElement) formEyebrow.textContent = "Novo registro";
@@ -266,7 +344,10 @@
               <p>${order.customMold ? "Personalizado · Forminha: " + escapeHtml(order.customMold) : "Sem personalização"}</p>
               <p class="order-packaging">Embalagem: ${escapeHtml(order.packaging || "A definir")}${order.packaging === "Outro formato" && order.packagingDetails ? " · " + escapeHtml(order.packagingDetails) : ""}</p>
               <div class="order-card-flavors">
-                ${order.items.map((item) => `<span>${item.quantity}× ${escapeHtml(item.flavor)}</span>`).join("")}
+                ${order.items.map((item) => {
+                  const production = productionLabel(item);
+                  return `<span>${item.quantity}× ${escapeHtml(item.flavor)}${production ? ` · ${escapeHtml(production)}` : ""}</span>`;
+                }).join("")}
               </div>
               <div class="order-card-actions">
                 <span class="order-card-total">${total} unidade${total === 1 ? "" : "s"}</span>
@@ -304,12 +385,13 @@
       deliveryTimeInput.value = order.deliveryTime ?? "";
       updateDeliveryTime();
       occasionInput.value = order.occasion || "";
-      FLAVORS.forEach((flavor, index) => {
-        const checkbox = flavorsContainer.querySelector(`[data-flavor-check="${index}"]`);
-        const quantity = flavorsContainer.querySelector(`[data-flavor-qty="${index}"]`);
-        const savedItem = order.items.find((item) => item.flavor === flavor);
-        if (checkbox instanceof HTMLInputElement) checkbox.checked = Boolean(savedItem);
-        if (quantity instanceof HTMLInputElement) quantity.value = String(savedItem?.quantity || 1);
+      flavorRows().forEach((row, index) => {
+        const checkbox = row.querySelector("[data-flavor-check]");
+        const quantity = row.querySelector("[data-flavor-qty]");
+        const savedItem = order.items.find((item) => item.flavor === checkbox.value);
+        checkbox.checked = Boolean(savedItem);
+        quantity.value = String(savedItem?.quantity || 1);
+        populateProduction(row, savedItem);
         updateFlavorRow(index);
       });
       if (formTitle instanceof HTMLElement) formTitle.textContent = "Editar pedido";
@@ -334,6 +416,7 @@
       const deliveryDate = deliveryDateInput.value;
       const deliveryTime = deliveryTimeInput.value;
       const items = collectItems();
+      if (!items) return;
       if (!PACKAGING.includes(packaging.value)) {
         packaging.reportValidity();
         return;
@@ -443,11 +526,15 @@
     }
     createFlavorFields();
     resetForm();
+    loadProductionCatalog();
 
     flavorsContainer.addEventListener("change", (event) => {
       const target = event.target;
-      if (!(target instanceof HTMLInputElement) || !target.hasAttribute("data-flavor-check")) return;
-      updateFlavorRow(Number.parseInt(target.getAttribute("data-flavor-check") || "", 10));
+      if (target instanceof HTMLInputElement && target.hasAttribute("data-flavor-check")) {
+        updateFlavorRow(Number.parseInt(target.getAttribute("data-flavor-check"), 10));
+      } else if (!(target instanceof HTMLSelectElement) || !target.matches("[data-flavor-recipe], [data-flavor-pattern]")) {
+        return;
+      }
       if (formError instanceof HTMLElement) formError.textContent = "";
     });
 
@@ -571,7 +658,18 @@
         }
         const legacyCheeseNames = ["Queijo Congelado", "Queijo (Faça Você Mesmo)"];
         const flavor = legacyCheeseNames.includes(item.flavor) ? "Queijo para Assar" : item.flavor;
-        return { flavor: flavor.slice(0, 80), quantity: item.quantity };
+        const { recipeId, productionPatternId } = item;
+        const invalidRecipe = recipeId && !uuid.test(recipeId);
+        const invalidPattern = productionPatternId !== historico && (recipeId || productionPatternId)
+          && (!recipeId || !uuid.test(productionPatternId ?? ""));
+        if (invalidRecipe || invalidPattern) {
+          throw new Error("Receita ou padrão do pedido inválido");
+        }
+        return {
+          flavor: flavor.slice(0, 80), quantity: item.quantity,
+          ...(productionPatternId ? { productionPatternId } : {}),
+          ...(recipeId ? { recipeId } : {}),
+        };
       });
       if (!items.length) throw new Error("Pedido sem itens");
       return {

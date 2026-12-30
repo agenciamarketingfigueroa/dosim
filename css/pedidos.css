@@ -357,6 +357,12 @@
   cursor: not-allowed;
 }
 
+.orders-flavor-production {
+  display: grid;
+  gap: 0.48rem;
+  margin-top: 0.65rem;
+}
+
 .orders-form-error {
   min-height: 1.2rem;
   color: #8f2424;

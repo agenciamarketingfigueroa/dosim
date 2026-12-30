@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 require("../js/direct-costs.js");
 require("../js/production-metrics.js");
-const { calcular, custoFornada } = globalThis.DoSimDirectCosts;
+const { calcular, calcularPadrao, custoFornada } = globalThis.DoSimDirectCosts;
 const { summarize } = globalThis.DoSimProductionMetrics;
 
 const receita = [{ nome: "Farinha", quantidade: 250, unidade: "g" }];
@@ -80,4 +80,30 @@ test("distinguishes explicit nonapplicability from unknown costs", () => {
   const semExtras = { materiais: [], embalagem: { sem_embalagem: true }, fornadas_por_receita: 0 };
   assert.equal(calcular(receita, compras, semExtras, null, 20).porBiscoito, 0.15);
   assert.equal(calcular(receita, compras, { ...semExtras, fornadas_por_receita: null }, null, 20).porBiscoito, null);
+});
+
+test("uses each pattern's ingredients, materials, oven time, batches and measured yield independently", () => {
+  const doce = { id: "doce", ingredientes: receita };
+  const salgado = { id: "salgado", ingredientes: [{ ...receita[0], quantidade: 500 }] };
+  const fino = { id: "fino", grupo: "salgado", espessura_mm: 3 };
+  const lotes = [
+    { receita_id: doce.id, massas: 2, biscoitos: 200, perdas: 0 },
+    { receita_id: salgado.id, padrao_id: fino.id, massas: 1, biscoitos: 205, perdas: 5 },
+    { receita_id: salgado.id, padrao_id: fino.id, massas: 2, biscoitos: 382, perdas: 2 },
+    { receita_id: salgado.id, massas: 1, biscoitos: 50, perdas: 0 },
+  ];
+  const salgadoConsumo = {
+    ...consumo, materiais: [{ ...consumo.materiais[0], quantidade: 50 }],
+    tempo_forno_minutos: 24, fornadas_por_receita: 1.5,
+  };
+  const historico = calcularPadrao(doce, null, lotes, compras, consumo, forno);
+  const atual = calcularPadrao(salgado, fino, lotes, compras, salgadoConsumo, forno);
+  assert.equal(historico.producao.yieldPerRecipe, 100);
+  assert.equal(atual.producao.yieldPerRecipe, 580 / 3);
+  assert.equal(historico.porReceita, 5.32);
+  assert.ok(Math.abs(atual.porReceita - 7.72) < 1e-12);
+  assert.ok(Math.abs(atual.porBiscoitoSemEmbalagem - 7.72 / (580 / 3)) < 1e-12);
+  assert.ok(Math.abs(atual.porBiscoito - (atual.porBiscoitoSemEmbalagem + 0.06)) < 1e-12);
+  assert.equal(calcularPadrao(salgado, fino, lotes, compras, consumo, forno).porBiscoito, null);
+  assert.equal(calcularPadrao(salgado, { id: "outro" }, lotes, compras, salgadoConsumo, forno).porBiscoito, null);
 });

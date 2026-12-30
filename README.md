@@ -163,7 +163,7 @@ Ao confirmar, a data inicial é a de hoje em Brasília e pode ser editada. Depoi
 
 Em **Controle de pedidos**, abra **Modo TV** para acompanhar as entregas e as massas por sabor. A agenda começa com sete dias, incluindo hoje e os pedidos atrasados em aberto. A tela atualiza os dados a cada minuto enquanto estiver visível. Use **Tela cheia** em navegadores compatíveis.
 
-A previsão soma os biscoitos informados por sabor e os divide pelo rendimento vendável médio registrado no Diário de Produção. O rendimento usa os lotes finalizados com perdas informadas, dividindo os biscoitos vendáveis pelas massas produzidas. A tela sugere o próximo número inteiro de massas para cada sabor. Quando o Diário ainda não oferece rendimento para um sabor, a previsão fica pendente.
+A previsão soma os biscoitos pela receita e pelo padrão de produção selecionados nos itens do pedido. O rendimento divide os biscoitos vendáveis pelas massas dos lotes finalizados daquele par, considerando as perdas uma vez. A tela sugere o próximo número inteiro de massas. Para usar as médias antigas, selecione **Espessura não informada** no item. Selecione uma receita para consultar seu próprio histórico, ou deixe a receita em branco para consultar os lotes do mesmo sabor sem receita vinculada. Itens sem classificação ficam pendentes. Padrões sem amostra exibem **Aguardando primeira produção**.
 
 ### Lembretes no iPhone
 
@@ -177,15 +177,17 @@ Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, regi
 
 O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes vinculados e concluídos que têm as três etapas informadas. Divida essa soma pelo total de massas equivalentes ou pelo total de biscoitos vendáveis desses mesmos lotes. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
+Em **Padrões de produção**, dentro de Receitas, cadastre o grupo, a espessura em mm e, se necessário, o cortador ou formato. **Salgado 3 mm** já aparece como opção no catálogo. Vincule a receita e o padrão ao lote. O Diário guarda uma cópia das medidas e oferece **Classificar lote** para completar a informação sem editar as medições anteriores. Lotes sem espessura ficam em um grupo histórico separado.
+
 Em `/custos-de-producao/`, cadastre os insumos com o preço e a quantidade de compra. Use os mesmos nomes do caderninho para ingredientes. Selecione os materiais e a embalagem no cadastro de consumo da receita. Unidades incompatíveis e dados ausentes deixam o custo pendente de preenchimento.
 
-O perfil do forno parte de 32 minutos e R$ 132 pelo botijão. Para calcular o custo de gás, informe a capacidade em kg e o consumo do forno em g/h. Registre a parcela de fornada por receita quando o forno for compartilhado. O custo direto por biscoito divide ingredientes, gás e materiais pelo rendimento vendável dos lotes comparáveis vinculados à receita e soma a embalagem por unidade. A equipe pode sinalizar quando gás, materiais ou embalagem não se aplicam. Mão de obra fica fora do cálculo.
+O perfil do forno parte de 32 minutos e R$ 132 pelo botijão. Para calcular o custo de gás, informe a capacidade em kg e o consumo do forno em g/h. Para cada receita e padrão, registre seu tempo medido de forno, a parcela de fornada, materiais e embalagem. O custo direto por biscoito divide ingredientes, gás e materiais pelo rendimento vendável dos lotes vinculados àquela receita e àquele padrão. A embalagem aparece separadamente. A equipe pode sinalizar quando gás, materiais ou embalagem não se aplicam. Mão de obra fica fora do cálculo.
 
 Guarde cadastros internos no projeto autenticado do Supabase. Use armazenamento privado para fotos internas e mantenha os dados de custo fora do material enviado a clientes.
 
 Depois de salvar a receita, use **Fotos dos ingredientes** para selecionar um ingrediente e anexar sua foto. Em **Unidade**, o caderninho também aceita tampa e scoops de 3 g, 5 g e 15 g. O custo dos scoops usa o peso indicado. A medida em tampas precisa de equivalência conhecida para ser convertida.
 
-No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
+No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/padroes-producao.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Em um projeto com Receitas e Fotos já atualizadas, aplique os scripts de Padrões, Produção e Custos nessa ordem. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
 
 ## Caixa e controle de vendas
 

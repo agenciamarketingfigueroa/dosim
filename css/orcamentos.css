@@ -154,6 +154,20 @@
   color: var(--muted);
 }
 
+.quote-production-costs summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.quote-production-costs[open] summary,
+.quote-production-costs .quote-fields-two {
+  margin-bottom: 0.7rem;
+}
+
+.quote-production-costs [hidden] {
+  display: none;
+}
+
 .quote-choice-grid {
   margin-top: 0.55rem;
   display: grid;

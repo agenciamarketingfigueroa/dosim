@@ -27,15 +27,16 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="stylesheet" href="/css/pedidos.css?v=5" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=6" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=5" defer></script>
+    <script src="/js/internal-auth.js?v=11" defer></script>
     <script src="/js/valores.js" defer></script>
     <script src="/js/painel-dados.js?v=4" defer></script>
     <script src="/js/lembretes.js?v=3" defer></script>
+    <script src="/js/production-metrics.js?v=2" defer></script>
     <script src="/js/order-schedule.js?v=1" defer></script>
-    <script src="/js/pedidos.js?v=20261230-1" defer></script>
+    <script src="/js/pedidos.js?v=20261230-3" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -164,7 +165,8 @@
                 </fieldset>
                 <fieldset class="orders-flavors-fieldset">
                   <legend>Sabores e quantidades</legend>
-                  <p>Informe a quantidade de biscoitos de cada sabor.</p>
+                  <p>Informe a quantidade por sabor e vincule a receita e o padrão para a previsão no Modo TV. Para usar o histórico de lotes sem receita vinculada, selecione “Espessura não informada” e deixe a receita em branco.</p>
+                  <p data-orders-production-status role="status" hidden></p>
                   <div class="orders-flavors" data-orders-flavors></div>
                 </fieldset>
 

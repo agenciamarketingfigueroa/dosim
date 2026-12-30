@@ -62,10 +62,19 @@
     }
 
     const porReceita = somarCustos([ingredientesPorReceita, materiaisPorReceita, gasPorReceita]);
-    const porBiscoito = porReceita != null && quantidadeValida(rendimento) && embalagemPorBiscoito != null
-      ? porReceita / rendimento + embalagemPorBiscoito : null;
-    return { itens, ingredientesPorReceita, materiaisPorReceita, gasPorReceita, embalagemPorBiscoito, porReceita, porBiscoito };
+    const porBiscoitoSemEmbalagem = porReceita != null && quantidadeValida(rendimento) ? porReceita / rendimento : null;
+    const porBiscoito = somarCustos([porBiscoitoSemEmbalagem, embalagemPorBiscoito]);
+    return { itens, ingredientesPorReceita, materiaisPorReceita, gasPorReceita, embalagemPorBiscoito, porReceita, porBiscoitoSemEmbalagem, porBiscoito };
   }
 
-  globalThis.DoSimDirectCosts = Object.freeze({ calcular, custoFornada });
+  function calcularPadrao(receita, padrao, lotes, insumos, configuracao, forno) {
+    const selecao = { receita_id: receita.id, padrao_id: padrao?.id ?? null };
+    const producao = lotes == null ? null : globalThis.DoSimProductionMetrics.summarize(
+      lotes.filter(lote => globalThis.DoSimProductionPatterns.matches(lote, selecao))
+    );
+    const fornoDoPadrao = padrao ? { ...forno, tempo_minutos: configuracao?.tempo_forno_minutos } : forno;
+    return { producao, ...calcular(receita.ingredientes, insumos, configuracao, fornoDoPadrao, producao?.yieldPerRecipe) };
+  }
+
+  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, custoFornada });
 })();

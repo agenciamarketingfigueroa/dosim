@@ -1,4 +1,4 @@
--- Aplicar após painel.sql e receitas.sql.
+-- Aplicar após painel.sql, receitas.sql e padroes-producao.sql.
 begin;
 
 create table if not exists dosim_private.insumos (
@@ -22,6 +22,15 @@ create table if not exists dosim_private.custos_producao (
 );
 alter table dosim_private.custos_producao enable row level security;
 alter table dosim_private.custos_producao add column if not exists configuracao jsonb check (jsonb_typeof(configuracao) = 'object');
+
+create table if not exists dosim_private.custos_producao_padroes (
+  receita_id uuid not null references dosim_private.receitas(id),
+  padrao_id uuid not null references dosim_private.padroes_producao(id),
+  versao uuid not null,
+  configuracao jsonb check (jsonb_typeof(configuracao) = 'object'),
+  primary key (receita_id, padrao_id)
+);
+alter table dosim_private.custos_producao_padroes enable row level security;
 
 create table if not exists dosim_private.forno (
   unico boolean primary key default true check (unico),
@@ -71,10 +80,11 @@ end;
 $$;
 
 drop function if exists public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric);
+drop function if exists public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb);
 create or replace function public.dosim_custos_producao(
   receita uuid default null, operacao uuid default null, anterior uuid default null,
   energia_por_receita numeric default null, materiais_por_receita numeric default null, embalagem_por_biscoito numeric default null,
-  configuracao jsonb default null
+  configuracao jsonb default null, padrao_id uuid default null
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   versao_atual uuid;
@@ -87,8 +97,14 @@ begin
   end if;
   if receita is not null then
     if operacao is null then raise exception 'Operação de gravação ausente'; end if;
-    perform pg_advisory_xact_lock(hashtextextended('dosim-custos-producao:' || receita::text, 0));
-    select c.versao into versao_atual from dosim_private.custos_producao c where c.receita_id = receita;
+    perform pg_advisory_xact_lock(hashtextextended(
+      'dosim-custos-producao:' || receita::text || coalesce(':' || $8::text, ''), 0
+    ));
+    if $8 is null then
+      select c.versao into versao_atual from dosim_private.custos_producao c where c.receita_id = receita;
+    else
+      select c.versao into versao_atual from dosim_private.custos_producao_padroes c where c.receita_id = receita and c.padrao_id = $8;
+    end if;
     if versao_atual is distinct from operacao then
       if versao_atual is distinct from anterior then
         raise sqlstate 'PT409' using message = 'Os custos mudaram em outro aparelho';
@@ -103,6 +119,16 @@ begin
         quantidade_item := (configuracao->>'fornadas_por_receita')::numeric;
         if quantidade_item not between 0 and 999999 or quantidade_item <> round(quantidade_item, 4) then
           raise exception 'Informe a quantidade de fornadas equivalentes';
+        end if;
+
+        if $8 is not null then
+          if coalesce(jsonb_typeof(configuracao->'tempo_forno_minutos'), 'null') not in ('null', 'number') then
+            raise exception 'Tempo de forno inválido';
+          end if;
+          quantidade_item := (configuracao->>'tempo_forno_minutos')::numeric;
+          if quantidade_item <= 0 or quantidade_item > 999999 or quantidade_item <> round(quantidade_item, 2) then
+            raise exception 'Tempo de forno inválido';
+          end if;
         end if;
 
         if jsonb_typeof(configuracao->'materiais') = 'array' then
@@ -134,16 +160,34 @@ begin
         end if;
       end if;
 
-      insert into dosim_private.custos_producao as c (receita_id, versao, energia_por_receita, materiais_por_receita, embalagem_por_biscoito, configuracao)
-      values (receita, operacao, $4, $5, $6, $7)
-      on conflict (receita_id) do update set versao = excluded.versao,
-        energia_por_receita = case when $7 is null then excluded.energia_por_receita else c.energia_por_receita end,
-        materiais_por_receita = case when $7 is null then excluded.materiais_por_receita else c.materiais_por_receita end,
-        embalagem_por_biscoito = case when $7 is null then excluded.embalagem_por_biscoito else c.embalagem_por_biscoito end,
-        configuracao = coalesce(excluded.configuracao, c.configuracao);
+      if $8 is null then
+        insert into dosim_private.custos_producao as c (receita_id, versao, energia_por_receita, materiais_por_receita, embalagem_por_biscoito, configuracao)
+        values (receita, operacao, $4, $5, $6, $7)
+        on conflict (receita_id) do update set versao = excluded.versao,
+          energia_por_receita = case when $7 is null then excluded.energia_por_receita else c.energia_por_receita end,
+          materiais_por_receita = case when $7 is null then excluded.materiais_por_receita else c.materiais_por_receita end,
+          embalagem_por_biscoito = case when $7 is null then excluded.embalagem_por_biscoito else c.embalagem_por_biscoito end,
+          configuracao = coalesce(excluded.configuracao, c.configuracao);
+      else
+        if $4 is not null or $5 is not null or $6 is not null then
+          raise exception 'Informe os custos por padrão na configuração';
+        end if;
+        insert into dosim_private.custos_producao_padroes (receita_id, padrao_id, versao, configuracao)
+        values (receita, $8, operacao, $7)
+        on conflict on constraint custos_producao_padroes_pkey do update set
+          versao = excluded.versao, configuracao = excluded.configuracao;
+      end if;
     end if;
   end if;
-  return (select coalesce(jsonb_agg(to_jsonb(c) order by c.receita_id), '[]') from dosim_private.custos_producao c);
+  return (
+    select coalesce(jsonb_agg(c.dados order by c.padrao_id nulls first, c.receita_id), '[]')
+    from (
+      select h.receita_id, null::uuid as padrao_id, to_jsonb(h) || jsonb_build_object('padrao_id', null) as dados
+      from dosim_private.custos_producao h
+      union all
+      select p.receita_id, p.padrao_id, to_jsonb(p) from dosim_private.custos_producao_padroes p
+    ) c
+  );
 end;
 $$;
 
@@ -173,8 +217,8 @@ $$;
 
 revoke all on function public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text) from public,anon;
 grant execute on function public.dosim_insumos(uuid,uuid,uuid,text,numeric,text,numeric,text) to authenticated;
-revoke all on function public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb) from public,anon;
-grant execute on function public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb) to authenticated;
+revoke all on function public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb,uuid) from public,anon;
+grant execute on function public.dosim_custos_producao(uuid,uuid,uuid,numeric,numeric,numeric,jsonb,uuid) to authenticated;
 revoke all on function public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric) from public,anon;
 grant execute on function public.dosim_forno(uuid,uuid,numeric,numeric,numeric,numeric) to authenticated;
 notify pgrst, 'reload schema';

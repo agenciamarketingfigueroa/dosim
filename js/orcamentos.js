@@ -33,6 +33,16 @@
       packagingItem: get("[data-quote-packaging-item]"),
       packagingNote: get("[data-quote-packaging-note]"),
       packagingCostTotal: get("[data-quote-packaging-cost-total]"),
+      productionCosts: get("[data-quote-production-costs]"),
+      productionRecipe: get("[data-quote-production-recipe]"),
+      productionPattern: get("[data-quote-production-pattern]"),
+      productionCostStatus: get("[data-quote-production-cost-status]"),
+      productionCostRetry: get("[data-quote-production-cost-retry]"),
+      productionResults: get("[data-quote-production-results]"),
+      productionYield: get("[data-quote-production-yield]"),
+      productionRecipeCost: get("[data-quote-production-recipe-cost]"),
+      productionUnpackedCost: get("[data-quote-production-unpacked-cost]"),
+      productionPackedCost: get("[data-quote-production-packed-cost]"),
       deliveryDate: get("[data-quote-delivery-date]"),
       productPrice: get("[data-quote-product-price]"),
       productPriceLabel: get("[data-quote-product-price-label]"),
@@ -197,6 +207,8 @@
     const MANUAL_PRODUCT = { id: "sob-consulta", label: "Projeto sob consulta · definir valor manualmente", manual: true };
 
     const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const productionBrl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 });
+    const productionNumber = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
     const normalizeText = (value) => (typeof value === "string" ? value.trim() : "");
     const positiveNumber = (value) => {
       const number = Number.parseFloat(String(value));
@@ -247,6 +259,14 @@
     let manualPrice = false;
     let packagingItems = [];
     let previousProduct = null;
+    let insumosRequest;
+    let productionData;
+    let loadingProductionData = false;
+
+    const loadInsumos = () => insumosRequest ??= auth.insumos().catch(error => {
+      insumosRequest = undefined;
+      throw error;
+    });
 
     const setOptions = (select, options, placeholder) => {
       select.replaceChildren();
@@ -303,7 +323,7 @@
     async function loadPackaging() {
       let placeholder = "Cadastre embalagens por unidade em Custos de Produção";
       try {
-        const items = await auth.insumos();
+        const items = await loadInsumos();
         packagingItems = items.filter((item) => item.categoria === "embalagem" && item.unidade === "un"
           && Number.isFinite(item.quantidade) && item.quantidade > 0 && Number.isFinite(item.preco) && item.preco >= 0);
         if (packagingItems.length) placeholder = "Selecione a embalagem cadastrada";
@@ -313,6 +333,59 @@
       fields.packagingItem.replaceChildren(new Option(placeholder, ""), ...packagingItems.map((item) => new Option(item.nome, item.id)));
       fields.packagingItem.disabled = !packagingItems.length;
       updatePackagingCost();
+    }
+
+    function updateProductionCost() {
+      if (!productionData) return;
+      const { receitas, padroes, lotes, insumos, gastos, forno } = productionData;
+      const receita = receitas.find(item => item.id === fields.productionRecipe.value);
+      const padrao = padroes.find(item => item.id === fields.productionPattern.value);
+      const historical = fields.productionPattern.value === "historical";
+      const ready = Boolean(receita && (padrao || historical));
+      fields.productionResults.hidden = !ready;
+      fields.productionCostStatus.textContent = receitas.length
+        ? ""
+        : "Cadastre uma receita para consultar seu custo.";
+      if (!ready) return;
+
+      const gastosDoPadrao = gastos.find(item => item.receita_id === receita.id
+        && (item.padrao_id ?? null) === (padrao?.id ?? null));
+      const dados = globalThis.DoSimDirectCosts.calcularPadrao(receita, padrao, lotes, insumos, gastosDoPadrao?.configuracao, forno);
+      const moeda = valor => valor == null ? "Pendente de preenchimento" : productionBrl.format(valor);
+      const producao = dados.producao;
+      fields.productionYield.textContent = producao.productionCount
+        ? `${productionNumber.format(producao.yieldPerRecipe)} biscoitos por receita`
+        : "Aguardando primeira produção";
+      fields.productionRecipeCost.textContent = moeda(dados.porReceita);
+      fields.productionUnpackedCost.textContent = producao.productionCount ? moeda(dados.porBiscoitoSemEmbalagem) : "—";
+      fields.productionPackedCost.textContent = producao.productionCount ? moeda(dados.porBiscoito) : "—";
+    }
+
+    async function loadProductionCost() {
+      if (productionData || loadingProductionData) return;
+      loadingProductionData = true;
+      fields.productionCostRetry.hidden = true;
+      fields.productionCostStatus.textContent = "Carregando referências de produção…";
+      try {
+        const [receitas, padroes, lotes, insumos, gastos, forno] = await Promise.all([
+          auth.receitas(), auth.padroesProducao(), auth.producao(), loadInsumos(), auth.custosProducao(), auth.forno(),
+        ]);
+        const padraoLabel = globalThis.DoSimProductionPatterns.label;
+        fields.productionRecipe.replaceChildren(new Option("Selecione a receita", ""), ...receitas.map(item => new Option(item.nome, item.id)));
+        fields.productionPattern.replaceChildren(
+          new Option("Selecione o padrão", ""),
+          new Option("Espessura não informada · Histórico", "historical"),
+          ...padroes.map(item => new Option(`${item.grupo === "salgado" ? "Salgado" : "Doce"} · ${padraoLabel(item)}`, item.id)),
+        );
+        fields.productionRecipe.disabled = fields.productionPattern.disabled = !receitas.length;
+        productionData = { receitas, padroes, lotes, insumos, gastos, forno };
+        updateProductionCost();
+      } catch {
+        fields.productionCostStatus.textContent = "Referências de custo indisponíveis.";
+        fields.productionCostRetry.hidden = false;
+      } finally {
+        loadingProductionData = false;
+      }
     }
 
     const updateQuantityPresentation = () => {
@@ -748,6 +821,8 @@
 
     const resetQuote = () => {
       form.reset();
+      fields.productionCosts.open = false;
+      updateProductionCost();
       shippingQuote = null;
       manualPrice = false;
       fields.productPrice.value = "";
@@ -824,6 +899,12 @@
       fields.productPrice.focus();
     });
     fields.packagingItem.addEventListener("change", updatePackagingCost);
+    fields.productionCosts.addEventListener("toggle", () => {
+      if (fields.productionCosts.open) loadProductionCost();
+    });
+    fields.productionRecipe.addEventListener("change", updateProductionCost);
+    fields.productionPattern.addEventListener("change", updateProductionCost);
+    fields.productionCostRetry.addEventListener("click", loadProductionCost);
     fields.deliveryDate.addEventListener("change", updateSummary);
     form.querySelectorAll('input[name="quoteFulfillment"]').forEach((input) => input.addEventListener("change", setDeliveryMode));
     [fields.street, fields.number, fields.neighborhood, fields.city, fields.cep].forEach((input) => input.addEventListener("input", clearShippingQuote));
@@ -848,6 +929,7 @@
     updatePersonalizedVisibility();
     setDeliveryMode();
     updateSummary();
+    fields.productionCosts.hidden = false;
     loadPackaging();
   });
 })();

@@ -135,6 +135,9 @@
     async receitas(body = {}) {
       return request("/rest/v1/rpc/dosim_receitas", body, await accessToken());
     },
+    async padroesProducao(body = {}) {
+      return request("/rest/v1/rpc/dosim_padroes_producao", body, await accessToken());
+    },
     async insumos(body = {}) {
       return request("/rest/v1/rpc/dosim_insumos", body, await accessToken());
     },

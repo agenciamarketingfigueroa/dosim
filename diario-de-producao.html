@@ -30,11 +30,11 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=8" defer></script>
-    <script src="/js/production-metrics.js?v=1" defer></script>
-    <script src="/js/producao.js?v=13" defer></script>
+    <script src="/js/internal-auth.js?v=11" defer></script>
+    <script src="/js/production-metrics.js?v=2" defer></script>
+    <script src="/js/producao.js?v=14" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/producao.css?v=6" />
+    <link rel="stylesheet" href="/css/producao.css?v=7" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -68,12 +68,6 @@
                     <option value="Cappuccino"></option><option value="Ninho com Nutella"></option><option value="Ovomaltine"></option>
                     <option value="Queijo"></option><option value="Queijo para Assar"></option>
                   </datalist>
-                  <label class="orders-field"><span>Receita vinculada (opcional)</span>
-                    <select name="receita_id" aria-describedby="receitas-vinculo receitas-status" disabled>
-                      <option value="">Sem receita vinculada</option>
-                    </select>
-                    <small id="receitas-vinculo">Use o vínculo para agrupar os lotes nas médias por receita.</small>
-                    <small id="receitas-status" role="status" hidden></small></label>
                   <label class="orders-field"><span>Quantidade de massas feitas</span>
                     <input name="massas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 2" /></label>
                   <label class="orders-field"><span>Peso total das massas do lote (g)</span>
@@ -85,7 +79,18 @@
                 </div>
                 <label class="diario-parcial"><input name="corte_parcial" type="checkbox" /> Ainda há massa para cortar (corte parcial)</label>
               </fieldset>
-              <fieldset class="producao-tempos" aria-describedby="tempos-ajuda">
+              <fieldset class="producao-tempos producao-classificacao" id="lote-classificacao">
+                <legend>Receita e padrão do lote</legend>
+                <div class="producao-campos">
+                  <label class="orders-field"><span>Receita vinculada</span>
+                    <select name="receita_id" disabled><option value="">Sem receita vinculada</option></select>
+                    <small id="receitas-status" role="status" hidden></small></label>
+                  <label class="orders-field"><span>Padrão de produção</span>
+                    <select name="padrao_id" aria-describedby="padrao-ajuda" disabled><option value="">Espessura não informada</option></select>
+                    <small id="padrao-ajuda">Selecione a receita para informar a espessura e o formato do lote.</small></label>
+                </div>
+              </fieldset>
+              <fieldset class="producao-tempos" id="lote-tempos" aria-describedby="tempos-ajuda">
                 <legend>Tempos de produção (opcionais)</legend>
                 <p id="tempos-ajuda">Informe os minutos de trabalho ativo do lote e o tempo de forno por fornada. Deixe em branco as etapas ainda sem medição e digite 0 na embalagem quando ela não se aplicar.</p>
                 <div class="producao-campos">
@@ -115,25 +120,31 @@
           </div>
 
           <section class="diario-resumo" aria-labelledby="resumo-titulo">
-            <h2 id="resumo-titulo">Resumo da produção</h2>
-            <dl>
-              <div><dt>Peso médio</dt><dd id="media-gramas">—</dd><dd class="unidade">g por massa</dd></div>
-              <div><dt>Rendimento médio</dt><dd id="media-rendimento">—</dd><dd class="unidade">biscoitos cortados por massa</dd></div>
-              <div><dt>Perda média</dt><dd id="media-perdas">—</dd><dd class="unidade">unidades por massa</dd></div>
-              <div><dt>Perdas totais</dt><dd id="total-perdas">—</dd><dd class="unidade">unidades em todos os lotes</dd></div>
+            <h2 id="resumo-titulo">Rendimento por padrão</h2>
+            <div class="producao-campos diario-filtros">
+              <label class="orders-field"><span>Grupo</span><select id="filtro-grupo" disabled></select></label>
+              <label class="orders-field"><span>Receita</span><select id="selecao-tempos" disabled></select></label>
+              <label class="orders-field"><span>Padrão de produção</span><select id="filtro-padrao" disabled></select></label>
+            </div>
+            <dl aria-live="polite">
+              <div><dt>Rendimento vendável</dt><dd id="media-rendimento">—</dd><dd class="unidade">biscoitos por receita</dd></div>
+              <div><dt>Lotes concluídos</dt><dd id="lotes-amostra">—</dd></div>
+              <div><dt>Receitas equivalentes</dt><dd id="receitas-amostra">—</dd></div>
+              <div><dt>Biscoitos vendáveis</dt><dd id="vendaveis-amostra">—</dd></div>
             </dl>
+            <p class="diario-legenda" id="producao-amostra">Carregando produções…</p>
+            <p class="diario-legenda" id="producao-medidas" hidden></p>
+            <p class="diario-legenda diario-total">Perdas registradas em todos os lotes · <strong id="total-perdas">—</strong> unidades</p>
           </section>
 
           <section class="diario-resumo diario-medias-tempo" aria-labelledby="medias-tempo-titulo">
-            <h2 id="medias-tempo-titulo">Tempos médios por receita</h2>
-            <label class="orders-field"><span>Receita</span>
-              <select id="selecao-tempos" disabled><option value="">Selecione uma receita</option></select></label>
+            <h2 id="medias-tempo-titulo">Tempos médios do padrão selecionado</h2>
             <dl aria-live="polite">
               <div><dt>Trabalho ativo por receita</dt><dd id="tempo-ativo-receita">—</dd><dd class="unidade">minutos por receita</dd></div>
               <div><dt>Trabalho ativo por biscoito vendável</dt><dd id="tempo-ativo-biscoito">—</dd><dd class="unidade">minutos por biscoito</dd></div>
               <div><dt>Tempo médio de forno</dt><dd id="tempo-forno-medio">—</dd><dd class="unidade">minutos por fornada</dd></div>
             </dl>
-            <p class="diario-legenda" id="medias-tempo-amostra">Vincule um lote a uma receita para acompanhar os tempos médios.</p>
+            <p class="diario-legenda" id="medias-tempo-amostra">Os tempos aparecem conforme os lotes são medidos.</p>
             <p class="diario-legenda">A média de forno usa o tempo salvo em cada lote, incluindo o padrão de 32 min quando mantido.</p>
           </section>
 
@@ -144,7 +155,7 @@
           </section>
           <template id="modelo-lote">
             <li class="diario-lote">
-              <div class="lote-identidade"><h3></h3><p><span class="lote-codigo"></span> · <time></time></p><p class="lote-receita" hidden></p></div>
+              <div class="lote-identidade"><h3></h3><p><span class="lote-codigo"></span> · <time></time></p><p class="lote-receita" hidden></p><p class="lote-padrao"></p></div>
               <dl class="lote-medidas">
                 <div><dt>Massas</dt><dd class="lote-massas"></dd></div>
                 <div><dt>Peso por massa</dt><dd class="lote-peso"></dd></div>

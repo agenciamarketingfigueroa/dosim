@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 
 require("../js/production-metrics.js");
 const { activeMinutes, summarize } = globalThis.DoSimProductionMetrics;
+const { groups, matches } = globalThis.DoSimProductionPatterns;
 
 const measured = {
   massas: 2, biscoitos: 28, perdas: 4, data_producao: "2026-12-20",
@@ -17,9 +18,54 @@ test("uses the corresponding recipe equivalents and sellable cookies for the tim
   ]);
   assert.deepEqual(result, {
     productionCount: 3, recipeCount: 5, sellableCount: 60, latestDate: "2026-12-28",
+    yieldPerRecipe: 12, avgLosses: 2, avgWeight: null,
     activeCount: 2, activeMinutes: 51, activeMinutesPerRecipe: 17, activeMinutesPerCookie: 51 / 36,
     ovenCount: 2, ovenMinutesPerBatch: 35,
   });
+});
+
+test("keeps the historical average at 100 while the 3 mm production goes from 200 to 193.33", () => {
+  const antiga = { receita_id: "antiga", padrao_id: null };
+  const salgado = { receita_id: "salgado", padrao_id: "fino" };
+  const historico = [
+    { ...antiga, sabor: "Tradicional", massas: 1, biscoitos: 102, perdas: 2 },
+    { ...antiga, sabor: "Tradicional", massas: 1, biscoitos: 100, perdas: 0 },
+    { ...salgado, padrao_id: null, sabor: "Queijo", massas: 1, biscoitos: 65, perdas: 0 },
+    { ...salgado, massas: 1, biscoitos: 222, perdas: 0, corte_parcial: true },
+    { ...salgado, massas: 1, biscoitos: 222, perdas: 0, cancelada: true },
+    { ...salgado, massas: 1, biscoitos: 222, perdas: 0, fora_das_medias: true },
+  ];
+  const primeira = [...historico, { ...salgado, massas: 1, biscoitos: 205, perdas: 5, data_producao: "2026-12-30" }];
+  const segunda = [...primeira, { ...salgado, massas: 2, biscoitos: 382, perdas: 2, data_producao: "2026-12-31" }];
+  const media = (lista, selecao) => summarize(lista.filter(lote => matches(lote, selecao)));
+  assert.equal(media(primeira, antiga).yieldPerRecipe, 100);
+  assert.equal(media(primeira, salgado).yieldPerRecipe, 200);
+  const fino = media(segunda, salgado);
+  assert.equal(fino.yieldPerRecipe, 580 / 3);
+  assert.equal(fino.productionCount, 2);
+  assert.equal(fino.recipeCount, 3);
+  assert.equal(fino.sellableCount, 580);
+  assert.equal(fino.latestDate, "2026-12-31");
+  assert.equal(media(segunda, antiga).yieldPerRecipe, 100);
+  assert.equal(media(segunda, { ...salgado, padrao_id: null }).yieldPerRecipe, 65);
+});
+
+test("keeps unlinked legacy flavors distinct and lists a pattern before its first batch", () => {
+  const lotes = [
+    { sabor: "Tradicional", massas: 1, biscoitos: 100, perdas: 0 },
+    { sabor: "Queijo", massas: 1, biscoitos: 60, perdas: 0 },
+    { receita_id: "queijo", sabor: "Queijo", massas: 1, biscoitos: 62, perdas: 0 },
+    { massas: 1, biscoitos: 10, perdas: 0 },
+  ];
+  const classificados = groups(lotes, [{ id: "queijo", nome: "Queijo" }], [{ id: "fino", nome: "Salgado 3 mm", grupo: "salgado", espessura_mm: 3 }]);
+  assert.equal(classificados.length, 4);
+  const historico = classificados.find(item => item.sabor === "Queijo");
+  assert.equal(historico.grupo, "salgado");
+  assert.equal(historico.padraoNome, "Espessura não informada");
+  assert.equal(lotes.filter(lote => matches(lote, historico)).length, 1);
+  const inicial = classificados.find(item => item.padrao_id === "fino");
+  assert.equal(inicial.espessura_mm, 3);
+  assert.equal(summarize(lotes.filter(lote => matches(lote, inicial))).yieldPerRecipe, null);
 });
 
 test("excludes unfinished, excluded, lost, and invalid batches", () => {
