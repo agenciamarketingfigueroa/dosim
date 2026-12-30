@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 require("../js/production-metrics.js");
 const { activeMinutes, summarize } = globalThis.DoSimProductionMetrics;
 const { groups, matches } = globalThis.DoSimProductionPatterns;
+const { matchesFlavor, profile, saborKey } = globalThis.DoSimProductionPatterns;
 
 const measured = {
   massas: 2, biscoitos: 28, perdas: 4, data_producao: "2026-12-20",
@@ -96,4 +97,29 @@ test("includes fully lost batches as timed work with zero sellable cookies", () 
   assert.equal(summarize([fullyLost]).activeMinutesPerCookie, null);
   assert.equal(summarize([fullyLost]).activeMinutesPerRecipe, 15);
   assert.equal(summarize([fullyLost, measured]).activeMinutesPerCookie, 60 / 24);
+});
+
+test("infers 3 mm only for Salgado and keeps contrary historical measurements separate", () => {
+  assert.equal(saborKey(" QUEIJO (Faça Você Mesmo) "), "salgado");
+  assert.equal(profile("Salgado").espessura_mm, 3);
+  assert.equal(profile("Tradicional").espessura_mm, 6);
+  assert.equal(profile("Novo sabor").espessura_mm, 6);
+  assert.equal(profile(""), null);
+  const { flavorsForRecipe } = globalThis.DoSimProductionPatterns;
+  assert.ok(!flavorsForRecipe({ nome: "Tradicional" }).includes("Salgado"));
+  assert.deepEqual(flavorsForRecipe({ nome: "Salgado" }), ["Salgado"]);
+
+  const lotes = [
+    { sabor: "Tradicional", massas: 1, biscoitos: 103, perdas: 3 },
+    { sabor: "Tradicional", grupo: "salgado", espessura_mm: 3, massas: 1, biscoitos: 300, perdas: 0 },
+    { sabor: "Salgado", massas: 1, biscoitos: 202, perdas: 2 },
+    { sabor: "Salgado", espessura_mm: 6, massas: 2, biscoitos: 100, perdas: 0 },
+    { sabor: "Queijo", massas: 1, biscoitos: 1000, perdas: 0 },
+    { sabor: "Queijo para Assar", grupo: "salgado", espessura_mm: 3, massas: 2, biscoitos: 384, perdas: 4 },
+    { sabor: "Salgado", massas: 1, biscoitos: 900, perdas: 0, corte_parcial: true },
+  ];
+  const media = sabor => summarize(lotes.filter(lote => matchesFlavor(lote, sabor))).yieldPerRecipe;
+  assert.equal(media("Tradicional"), 100);
+  assert.equal(media("Salgado"), 580 / 3);
+  assert.equal(media("Chocolate"), null);
 });

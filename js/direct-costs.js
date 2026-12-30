@@ -77,5 +77,31 @@
     return { producao, ...calcular(receita.ingredientes, insumos, configuracao, fornoDoPadrao, producao?.yieldPerRecipe) };
   }
 
-  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, custoFornada, chaveInsumo: chave });
+  function consumoPorSabor(receitaId, sabor, gastos, padroes = []) {
+    const { profile, SALGADO_3_MM } = globalThis.DoSimProductionPatterns;
+    const registros = gastos.filter(item => item.receita_id === receitaId);
+    if (profile(sabor)?.grupo === "salgado") {
+      return { padraoId: SALGADO_3_MM, registro: registros.find(item => item.padrao_id === SALGADO_3_MM) };
+    }
+    const base = registros.find(item => !item.padrao_id);
+    const idsDeSeisMm = new Set(padroes.filter(item => item.grupo === "doce" && item.espessura_mm === 6).map(item => item.id));
+    const historicos = registros.filter(item => idsDeSeisMm.has(item.padrao_id) && item.configuracao);
+    if (!base?.configuracao && historicos.length === 1) return { padraoId: historicos[0].padrao_id, registro: historicos[0] };
+    return { padraoId: null, registro: base };
+  }
+
+  function calcularPorSabor(receita, sabor, lotes, insumos, configuracao, forno) {
+    const modelo = globalThis.DoSimProductionPatterns;
+    const { summarize } = globalThis.DoSimProductionMetrics;
+    const comparaveis = (lotes ?? []).filter(lote => modelo.matchesFlavor(lote, sabor));
+    const vinculados = comparaveis.filter(lote => lote.receita_id);
+    const usaHistoricoDoSabor = !summarize(vinculados).productionCount;
+    const amostra = usaHistoricoDoSabor ? comparaveis : vinculados.filter(lote => lote.receita_id === receita.id);
+    const producao = lotes == null ? null : summarize(amostra);
+    const tempo = configuracao?.tempo_forno_minutos ?? (modelo.profile(sabor)?.grupo === "salgado" ? null : forno?.tempo_minutos);
+    return { producao, usaHistoricoDoSabor,
+      ...calcular(receita.ingredientes, insumos, configuracao, { ...forno, tempo_minutos: tempo }, producao?.yieldPerRecipe) };
+  }
+
+  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, calcularPorSabor, consumoPorSabor, custoFornada, chaveInsumo: chave });
 })();

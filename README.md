@@ -163,7 +163,7 @@ Ao confirmar, a data inicial é a de hoje em Brasília e pode ser editada. Depoi
 
 Em **Controle de pedidos**, abra **Modo TV** para acompanhar as entregas e as massas por sabor. A agenda começa com sete dias, incluindo hoje e os pedidos atrasados em aberto. A tela atualiza os dados a cada minuto enquanto estiver visível. Use **Tela cheia** em navegadores compatíveis.
 
-A previsão soma os biscoitos pela receita e pelo padrão de produção selecionados nos itens do pedido. O rendimento divide os biscoitos vendáveis pelas massas dos lotes finalizados daquele par, considerando as perdas uma vez. A tela sugere o próximo número inteiro de massas. Para usar as médias antigas, selecione **Espessura não informada** no item. Selecione uma receita para consultar seu próprio histórico, ou deixe a receita em branco para consultar os lotes do mesmo sabor sem receita vinculada. Itens sem classificação ficam pendentes. Padrões sem amostra exibem **Aguardando primeira produção**.
+A previsão usa o sabor informado no pedido. O Controle de pedidos mostra quantas receitas são necessárias para cada sabor do pedido. O Modo TV soma a demanda por sabor no período. Ambas as telas usam o rendimento vendável dos lotes concluídos e comparáveis no Diário. Sabores sem medições ficam pendentes.
 
 ### Lembretes no iPhone
 
@@ -171,23 +171,25 @@ No iOS 16.4 ou superior, abra a DoSim pelo ícone da Tela de Início, entre em P
 
 O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions/lembretes-pedidos/index.ts`. Em uma nova instalação, publique a função com a configuração de `supabase/config.toml`, confira a URL do projeto em `disparar_lembretes` e execute o SQL após `painel.sql`. O envio usa chamadas descartáveis do cron, e a chave privada de assinatura fica no banco. O cron tenta novamente a cada cinco minutos durante a hora das 9. Registra o aceite do serviço de push e remove inscrições expiradas.
 
-## Receitas, Diário de produção e Custos de produção
+## Receitas, Diário de produção, Custos e Precificação
 
-Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre os ingredientes com suas marcas opcionais, quantidades e unidades, além do modo de preparo e dos tempos de referência. A receita pode incluir o tempo de pré-aquecimento e a temperatura do forno. Em `/diario-de-producao/`, registre as medições do lote e vincule uma receita para acompanhar suas médias. Os vínculos e tempos podem ser acrescentados em lotes antigos. O forno começa em 32 minutos por fornada nos novos cadastros e o valor pode ser editado ou apagado.
+Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre ingredientes, marcas, quantidades, modo de preparo, pré-aquecimento e temperatura. Em `/diario-de-producao/`, registre o sabor e as medições do lote. O vínculo com o caderninho é opcional e pode ser acrescentado em **Ações → Vincular receita**. O forno começa em 32 minutos por fornada nos novos lotes e o valor pode ser editado ou apagado.
 
-O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes vinculados e concluídos que têm as três etapas informadas. Divida essa soma pelo total de massas equivalentes ou pelo total de biscoitos vendáveis desses mesmos lotes. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
+O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes concluídos que têm as três etapas informadas. As médias usam as massas equivalentes ou os biscoitos vendáveis dessa amostra. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
-Em **Padrões de produção**, dentro de Receitas, cadastre o grupo, a espessura em mm e, se necessário, o cortador ou formato. **Salgado 3 mm** já aparece como opção no catálogo. Vincule a receita e o padrão ao lote. O Diário guarda uma cópia das medidas e oferece **Classificar lote** para completar a informação sem editar as medições anteriores. Lotes sem espessura ficam em um grupo histórico separado.
+O Diário usa **Salgado** com 3 mm e os demais sabores com 6 mm. As médias usam os vendáveis divididos pelas receitas equivalentes concluídas do mesmo sabor. Lotes históricos com medidas incompatíveis ficam fora da média atual. Os registros antigos de Queijo sem indicação de espessura permanecem no histórico por falta de evidência de 3 mm.
 
-Em `/custos-de-producao/`, **Preços de compra** reúne os ingredientes do caderninho pelo nome. Cadastre ou atualize o preço e a quantidade de compra uma vez para cada insumo. Em **Custo por receita**, consulte as quantidades do caderninho e o custo proporcional de cada ingrediente. Selecione os materiais e a embalagem em **Consumo desta receita e padrão**. Unidades incompatíveis e dados ausentes deixam o custo pendente de preenchimento.
+Em `/custos-de-producao/`, **Preços de compra** reúne ingredientes, embalagens e materiais. Registre uma vez o preço e a quantidade comprada de cada insumo. Os parâmetros do gás ficam na mesma ferramenta.
 
-O perfil do forno parte de 32 minutos e R$ 132 pelo botijão. Para calcular o custo de gás, informe a capacidade em kg e o consumo do forno em g/h. Para cada receita e padrão, registre seu tempo medido de forno, a parcela de fornada, materiais e embalagem. O custo direto por biscoito divide ingredientes, gás e materiais pelo rendimento vendável dos lotes vinculados àquela receita e àquele padrão. A embalagem aparece separadamente. A equipe pode sinalizar quando gás, materiais ou embalagem não se aplicam. Mão de obra fica fora do cálculo.
+Em `/precificacao/`, escolha a receita, o sabor e a embalagem para consultar o custo direto por biscoito e por pacote. **Consumo de produção** guarda os materiais e as fornadas da receita. O custo usa quantidades do caderninho, preços de compra e o rendimento vendável do Diário. Se houver lotes concluídos vinculados a receitas para aquele sabor, a consulta usa os da receita selecionada. Nos demais casos, usa o histórico do próprio sabor. Valores faltantes ficam pendentes. O cálculo exclui mão de obra.
+
+Os parâmetros do forno partem de 32 minutos e R$ 132 pelo botijão. O custo de gás exige capacidade do botijão em kg e consumo do forno em g/h. O Salgado usa seu próprio tempo medido por fornada.
 
 Guarde cadastros internos no projeto autenticado do Supabase. Use armazenamento privado para fotos internas e mantenha os dados de custo fora do material enviado a clientes.
 
 Depois de salvar a receita, use **Fotos dos ingredientes** para selecionar um ingrediente e anexar sua foto. Em **Unidade**, o caderninho também aceita tampa e scoops de 3 g, 5 g e 15 g. O custo dos scoops usa o peso indicado. A medida em tampas precisa de equivalência conhecida para ser convertida.
 
-No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/padroes-producao.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Em um projeto com Receitas e Fotos já atualizadas, aplique os scripts de Padrões, Produção e Custos nessa ordem. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
+Em uma instalação nova, aplique `supabase/painel.sql`, `supabase/receitas.sql`, `supabase/padroes-producao.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem. Em uma instalação com o catálogo já existente, reaplique `supabase/producao.sql` para habilitar a classificação por sabor antes de publicar as páginas. Os lotes e custos anteriores permanecem no banco autenticado.
 
 ## Caixa e controle de vendas
 

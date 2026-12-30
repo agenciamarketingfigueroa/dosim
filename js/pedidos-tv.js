@@ -24,8 +24,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const updateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
   let orders = null;
   let lots = null;
-  let recipes = new Map();
-  let patterns = new Map();
   let lastUpdate = null;
   let refreshing = false;
   let wakeLock = null;
@@ -36,16 +34,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (className) node.className = className;
     if (text != null) node.textContent = text;
     return node;
-  }
-
-  function productionLabel({ recipeId, productionPatternId }) {
-    if (!productionPatternId) return "";
-    if (productionPatternId === globalThis.DoSimPedidosTvModel.historico) {
-      return [recipes.get(recipeId), globalThis.DoSimProductionPatterns.label(null), "Histórico"].filter(Boolean).join(" · ");
-    }
-    const pattern = patterns.get(productionPatternId);
-    const patternName = pattern ? globalThis.DoSimProductionPatterns.label(pattern) : "Padrão vinculado";
-    return [recipes.get(recipeId), patternName].filter(Boolean).join(" · ");
   }
 
   function orderCard(order, today) {
@@ -68,10 +56,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const packaging = [order.packaging, order.packagingDetails].filter(Boolean).join(" · ");
     const details = [order.occasion, packaging, order.customMold ? `Forminha ${order.customMold}` : ""].filter(Boolean);
     if (details.length) body.append(element("p", "tv-order-meta", details.join(" · ")));
-    const flavors = order.items.map(item => {
-      const production = productionLabel(item);
-      return `${quantity.format(item.quantity)} × ${item.flavor}${production ? ` (${production})` : ""}`;
-    });
+    const { groupByFlavor } = globalThis.DoSimPedidosTvModel;
+    const flavors = Array.from(groupByFlavor(order.items).values(), ({ flavor, units }) => `${quantity.format(units)} × ${flavor}`);
     if (flavors.length) body.append(element("p", "tv-order-flavors", flavors.join(" · ")));
     card.append(date, body);
     return card;
@@ -81,24 +67,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const card = element("li", "tv-flavor");
     const body = element("div", "tv-flavor-body");
     const count = `${quantity.format(row.units)} ${row.units === 1 ? "biscoito" : "biscoitos"}`;
-    const sample = row.yieldPerDough == null ? "" : ` · ${quantity.format(row.yieldPerDough)} vendáveis/massa em ${row.lotsCount} ${row.lotsCount === 1 ? "lote" : "lotes"}`;
+    const thickness = row.thickness == null ? "" : ` · ${row.thickness} mm`;
+    const sample = row.yieldPerRecipe == null ? "" : ` · ${quantity.format(row.yieldPerRecipe)} vendáveis/receita em ${row.lotsCount} ${row.lotsCount === 1 ? "lote" : "lotes"}`;
     body.append(element("h3", "", row.flavor));
-    const production = productionLabel(row);
-    if (production) body.append(element("p", "tv-flavor-detail", production));
-    body.append(element("p", "tv-flavor-detail", count + sample));
+    body.append(element("p", "tv-flavor-detail", count + thickness + sample));
     const forecast = element("div", "tv-flavor-quantity");
-    if (row.suggestedDough == null) {
+    if (row.suggestedRecipes == null) {
       card.dataset.state = "pendente";
-      const pending = !row.productionPatternId ? "Padrão a informar"
+      const pending = row.thickness == null ? "Sabor a informar"
         : !lots ? "Diário indisponível"
-        : !row.lotsCount && row.productionPatternId === globalThis.DoSimPedidosTvModel.historico ? "Sem rendimento histórico"
         : !row.lotsCount ? "Aguardando primeira produção" : "Sem rendimento vendável";
       forecast.append(element("strong", "", pending));
     } else {
-      const label = row.suggestedDough === 1 ? "massa inteira" : "massas inteiras";
-      forecast.append(element("strong", "", quantity.format(row.suggestedDough)), element("span", "", label));
-      if (row.dough !== row.suggestedDough) {
-        forecast.append(element("span", "", `≈ ${quantity.format(row.dough)} ${row.dough === 1 ? "massa" : "massas"}`));
+      const label = row.suggestedRecipes === 1 ? "receita inteira" : "receitas inteiras";
+      forecast.append(element("strong", "", quantity.format(row.suggestedRecipes)), element("span", "", label));
+      if (row.recipes !== row.suggestedRecipes) {
+        forecast.append(element("span", "", `≈ ${quantity.format(row.recipes)} ${row.recipes === 1 ? "receita" : "receitas"}`));
       }
     }
     card.append(body, forecast);
@@ -146,13 +130,9 @@ document.addEventListener("DOMContentLoaded", () => {
     refreshing = true;
     retry.disabled = true;
     try {
-      const [pedidos, diario, receitas, padroes] = await Promise.allSettled([
-        auth.painel({ painel: "orders" }), auth.producao(), auth.receitas(), auth.padroesProducao(),
-      ]);
-      if ([pedidos, diario, receitas, padroes].some(result => [401, 403].includes(result.reason?.status))) {
+      const [pedidos, diario] = await Promise.allSettled([auth.painel({ painel: "orders" }), auth.producao()]);
+      if ([pedidos, diario].some(result => [401, 403].includes(result.reason?.status))) {
         orders = lots = null;
-        recipes.clear();
-        patterns.clear();
         lastUpdate = null;
         dashboard.hidden = true;
         orderList.replaceChildren();
@@ -162,16 +142,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       const haveOrders = Array.isArray(pedidos.value?.orders);
       const haveDiary = Array.isArray(diario.value);
-      const haveRecipes = Array.isArray(receitas.value);
-      const havePatterns = Array.isArray(padroes.value);
       if (haveOrders) orders = pedidos.value.orders;
       if (haveDiary) lots = diario.value;
-      if (haveRecipes) recipes = new Map(receitas.value.map(receita => [receita.id, receita.nome]));
-      if (havePatterns) patterns = new Map(padroes.value.map(padrao => [padrao.id, padrao]));
       if (haveOrders && haveDiary) {
         lastUpdate = new Date();
-        if (haveRecipes && havePatterns) showStatus("");
-        else showStatus("Os nomes das receitas ou padrões estão temporariamente indisponíveis.", true);
+        showStatus("");
       } else if (!haveOrders) {
         showStatus(orders ? "Pedidos em atualização. Exibindo a última lista disponível." : "Não foi possível carregar os pedidos.", true);
       } else {

@@ -3,11 +3,64 @@
   const isMeasured = value => Number.isFinite(value) && value >= 0;
   const espessuraFormatada = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
   const chaveSabor = sabor => (sabor ?? "").trim().toLocaleLowerCase("pt-BR");
+  const SABORES = Object.freeze(["Tradicional", "Chocolate", "Canela", "Cappuccino", "Ninho com Nutella", "Ovomaltine", "Salgado"]);
+  const aliases = new Map([
+    ["capuccino", "cappuccino"], ["ovo maltine", "ovomaltine"],
+    ["queijo", "salgado"], ["queijo para assar", "salgado"], ["queijo congelado", "salgado"],
+    ["queijo (faca voce mesmo)", "salgado"], ["queijo para assar (congelado)", "salgado"],
+    ["queijo para assar · congelado", "salgado"],
+  ]);
+  const normalizeFlavor = sabor => typeof sabor === "string"
+    ? sabor.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ") : "";
+  const saboresConhecidos = new Map(SABORES.map(sabor => [normalizeFlavor(sabor), sabor]));
+  const SALGADO_3_MM = "8f2b7341-bd27-4342-9058-304e84f35303";
   const grupoPorSabor = new Map([
     ["tradicional", "doce"], ["chocolate", "doce"], ["canela", "doce"],
     ["cappuccino", "doce"], ["capuccino", "doce"], ["ninho com nutella", "doce"], ["ovomaltine", "doce"],
     ["queijo", "salgado"], ["queijo para assar", "salgado"], ["queijo congelado", "salgado"],
   ]);
+
+  function saborKey(sabor) {
+    const key = normalizeFlavor(sabor);
+    return aliases.get(key) ?? key;
+  }
+
+  function flavorLabel(sabor) {
+    return saboresConhecidos.get(saborKey(sabor)) ?? (typeof sabor === "string" ? sabor.trim() : "");
+  }
+
+  function profile(sabor) {
+    const key = saborKey(sabor);
+    if (!key) return null;
+    return key === "salgado" ? { grupo: "salgado", espessura_mm: 3, nome: "Salgado" }
+      : { grupo: "doce", espessura_mm: 6, nome: flavorLabel(sabor) };
+  }
+
+  function matchesFlavor(lote, sabor) {
+    const esperado = profile(sabor);
+    if (!esperado || saborKey(lote.sabor) !== saborKey(sabor)) return false;
+    if (lote.grupo && lote.grupo !== esperado.grupo) return false;
+    if (lote.espessura_mm != null) return Number(lote.espessura_mm) === esperado.espessura_mm;
+    if (lote.padrao_id) return lote.padrao_id === SALGADO_3_MM && esperado.grupo === "salgado";
+    return esperado.grupo === "doce" || normalizeFlavor(lote.sabor) === "salgado";
+  }
+
+  function flavors(lotes = []) {
+    const opcoes = new Map(saboresConhecidos);
+    for (const { sabor } of lotes) {
+      const key = saborKey(sabor);
+      if (key && !opcoes.has(key)) opcoes.set(key, flavorLabel(sabor));
+    }
+    return [...opcoes.values()];
+  }
+
+  function flavorsForRecipe(receita, lotes) {
+    const nome = saborKey(receita?.nome);
+    const opcoes = flavors(lotes);
+    if (!saboresConhecidos.has(nome)) return opcoes;
+    const { grupo } = profile(nome);
+    return opcoes.filter(sabor => profile(sabor).grupo === grupo);
+  }
 
   function activeMinutes(lote) {
     const times = activeFields.map(field => lote[field]);
@@ -134,5 +187,7 @@
   }
 
   globalThis.DoSimProductionMetrics = Object.freeze({ activeMinutes, summarize });
-  globalThis.DoSimProductionPatterns = Object.freeze({ groups, label, matches });
+  globalThis.DoSimProductionPatterns = Object.freeze({
+    groups, label, matches, SABORES, SALGADO_3_MM, saborKey, flavorLabel, profile, matchesFlavor, flavorsForRecipe,
+  });
 })();

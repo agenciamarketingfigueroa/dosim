@@ -28,10 +28,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
   const valorNumerico = campo => form.elements[campo].value === "" ? null : form.elements[campo].valueAsNumber;
   const receitaAtual = () => receitas.find(receita => receita.id === selecao.value);
-  const formPadrao = document.querySelector("#padrao-producao-form");
-  const statusPadroes = document.querySelector("#padroes-producao-status");
-  const recarregarPadroes = document.querySelector("#recarregar-padroes");
-  let rascunhoPadrao = crypto.randomUUID();
 
   let receitas = [];
   let edicao;
@@ -95,28 +91,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const temperatura = receita.oven_temperature_celsius;
     texto("temperatura-forno-receita", temperatura == null ? "Não informada" : `${quantidades.format(temperatura)} °C`);
-  }
-
-  function renderizarPadroes(padroes) {
-    document.querySelector("#lista-padroes-producao").replaceChildren(...padroes.map(padrao => {
-      const opcao = document.createElement("li");
-      opcao.textContent = globalThis.DoSimProductionPatterns.label(padrao);
-      return opcao;
-    }));
-  }
-
-  async function carregarPadroes() {
-    formPadrao.inert = true;
-    recarregarPadroes.hidden = true;
-    statusPadroes.textContent = "Carregando padrões…";
-    try {
-      renderizarPadroes(await auth.padroesProducao());
-      statusPadroes.textContent = "";
-      formPadrao.inert = false;
-    } catch (erro) {
-      statusPadroes.textContent = erro.message;
-      recarregarPadroes.hidden = false;
-    }
   }
 
   function incluirIngrediente(dados = {}, focar = false) {
@@ -196,33 +170,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   selecao.onchange = renderizarCaderno;
-  recarregarPadroes.onclick = carregarPadroes;
-  formPadrao.elements.nome.oninput = () => formPadrao.elements.nome.setCustomValidity("");
-  formPadrao.onsubmit = async event => {
-    event.preventDefault();
-    if (formPadrao.inert) return;
-    const { nome, grupo, espessura_mm, formato } = formPadrao.elements;
-    if (!nome.value.trim()) {
-      nome.setCustomValidity("Informe o nome do padrão.");
-      nome.reportValidity();
-      return;
-    }
-    formPadrao.inert = true;
-    statusPadroes.textContent = "Salvando padrão…";
-    try {
-      renderizarPadroes(await auth.padroesProducao({
-        padrao: rascunhoPadrao, nome: nome.value.trim(), grupo: grupo.value,
-        espessura_mm: espessura_mm.valueAsNumber, formato: formato.value.trim() || null,
-      }));
-      rascunhoPadrao = crypto.randomUUID();
-      formPadrao.reset();
-      statusPadroes.textContent = "Padrão cadastrado.";
-    } catch (erro) {
-      statusPadroes.textContent = erro.message;
-    } finally {
-      formPadrao.inert = false;
-    }
-  };
   ingredienteDaFoto.onchange = atualizarFoto;
   nova.onclick = () => abrirFormulario(null);
   editar.onclick = () => abrirFormulario(receitaAtual());
@@ -295,5 +242,4 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelector("[data-receitas]").hidden = false;
   carregar();
-  carregarPadroes();
 });

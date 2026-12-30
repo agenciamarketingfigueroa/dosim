@@ -2,20 +2,6 @@
   const calendar = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
   });
-  const flavorAliases = new Map([
-    ["capuccino", "cappuccino"],
-    ["ovo maltine", "ovomaltine"],
-    ["queijo congelado", "queijo para assar"],
-    ["queijo (faca voce mesmo)", "queijo para assar"],
-    ["queijo para assar (congelado)", "queijo para assar"],
-    ["queijo para assar · congelado", "queijo para assar"],
-  ]);
-  const flavorLabels = new Map([
-    ["cappuccino", "Cappuccino"],
-    ["ovomaltine", "Ovomaltine"],
-    ["queijo para assar", "Queijo para Assar"],
-  ]);
-  const historico = "historico";
 
   function businessDay(now = new Date()) {
     return calendar.format(now);
@@ -33,16 +19,53 @@
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }
 
-  function flavorKey(value) {
-    const key = value.normalize("NFD").replace(/\p{Diacritic}/gu, "")
-      .toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
-    return flavorAliases.get(key) ?? key;
+  function productionYields(lots) {
+    const { saborKey, matchesFlavor } = globalThis.DoSimProductionPatterns;
+    const byFlavor = new Map();
+    for (const lot of lots ?? []) {
+      const flavor = saborKey(lot.sabor);
+      if (!flavor || !matchesFlavor(lot, flavor)) continue;
+      if (!byFlavor.has(flavor)) byFlavor.set(flavor, []);
+      byFlavor.get(flavor).push(lot);
+    }
+
+    const { summarize } = globalThis.DoSimProductionMetrics;
+    return new Map([...byFlavor].map(([flavor, records]) => [flavor, summarize(records)]));
+  }
+
+  function groupByFlavor(items) {
+    const { flavorLabel, saborKey } = globalThis.DoSimProductionPatterns;
+    const demandByFlavor = new Map();
+    for (const item of items) {
+      if (!Number.isSafeInteger(item?.quantity) || item.quantity <= 0) continue;
+      const registered = typeof item.flavor === "string" ? item.flavor : "";
+      const key = saborKey(registered);
+      if (!demandByFlavor.has(key)) demandByFlavor.set(key, { flavor: flavorLabel(registered) || "Sabor a informar", units: 0 });
+      demandByFlavor.get(key).units += item.quantity;
+    }
+    return demandByFlavor;
+  }
+
+  function estimate(items, yields) {
+    const { profile } = globalThis.DoSimProductionPatterns;
+    const demand = Array.from(groupByFlavor(items), ([key, { flavor, units }]) => {
+      const { sellableCount = 0, recipeCount = 0, productionCount = 0 } = yields.get(key) ?? {};
+      // O Diário grava a quantidade de receitas com duas casas decimais.
+      const recipeHundredths = Math.round(recipeCount * 100);
+      const yieldPerRecipe = sellableCount > 0 ? (sellableCount * 100) / recipeHundredths : null;
+      const recipes = yieldPerRecipe == null ? null : (units * recipeHundredths) / sellableCount / 100;
+      return {
+        flavor, units, thickness: profile(key)?.espessura_mm ?? null,
+        lotsCount: productionCount, yieldPerRecipe, recipes,
+        suggestedRecipes: recipes == null ? null : Math.ceil(recipes),
+      };
+    });
+    return demand.sort((left, right) => right.units - left.units || left.flavor.localeCompare(right.flavor, "pt-BR"));
   }
 
   function plan(orders, lots, { today = businessDay(), days = 7 } = {}) {
     const until = days === 0 ? null : lastDay(today, days);
     const upcoming = [];
-    const demandByPattern = new Map();
     let overdueCount = 0;
     let unitCount = 0;
 
@@ -51,50 +74,16 @@
       if (until && order.deliveryDate > until) continue;
       const overdue = order.deliveryDate < today;
       if (overdue) overdueCount += 1;
-      const items = [];
-      let units = 0;
-      for (const item of Array.isArray(order.items) ? order.items : []) {
-        if (!Number.isSafeInteger(item?.quantity) || item.quantity <= 0) continue;
-        const registeredFlavor = typeof item.flavor === "string" ? item.flavor.trim() : "";
-        const normalizedFlavor = flavorKey(registeredFlavor);
-        const flavor = flavorLabels.get(normalizedFlavor) ?? (registeredFlavor || "Sabor a informar");
-        const recipeId = typeof item.recipeId === "string" && item.recipeId ? item.recipeId : null;
-        const productionPatternId = typeof item.productionPatternId === "string" && item.productionPatternId ? item.productionPatternId : null;
-        const assigned = productionPatternId === historico || Boolean(recipeId && productionPatternId);
-        const assignment = assigned ? { recipeId, productionPatternId } : {};
-        const historicalFlavor = productionPatternId === historico && !recipeId ? registeredFlavor.toLocaleLowerCase("pt-BR") : null;
-        const key = JSON.stringify(assigned ? [recipeId, productionPatternId, historicalFlavor] : [normalizedFlavor]);
-        items.push({ flavor, quantity: item.quantity, ...assignment });
-        units += item.quantity;
-        if (!demandByPattern.has(key)) demandByPattern.set(key, { flavors: new Map(), units: 0, historicalFlavor, ...assignment });
-        const row = demandByPattern.get(key);
-        if (!row.flavors.has(normalizedFlavor)) row.flavors.set(normalizedFlavor, flavor);
-        row.units += item.quantity;
-      }
+      const items = Array.isArray(order.items) ? order.items.filter(item => Number.isSafeInteger(item?.quantity) && item.quantity > 0) : [];
+      const units = items.reduce((sum, item) => sum + item.quantity, 0);
       unitCount += units;
       upcoming.push({ ...order, overdue, items, units });
     }
     upcoming.sort(globalThis.DoSimOrderSchedule.compare);
 
-    const demand = Array.from(demandByPattern.values(), ({ flavors, units, historicalFlavor, recipeId = null, productionPatternId = null }) => {
-      const requestedPattern = {
-        receita_id: recipeId, padrao_id: productionPatternId === historico ? null : productionPatternId, sabor: historicalFlavor,
-      };
-      const matches = globalThis.DoSimProductionPatterns.matches;
-      const matchingLots = productionPatternId ? (lots ?? []).filter(lote => matches(lote, requestedPattern)) : [];
-      const { sellableCount, recipeCount, productionCount } = globalThis.DoSimProductionMetrics.summarize(matchingLots);
-      // O Diário grava a quantidade de massas com duas casas decimais.
-      const doughHundredths = Math.round(recipeCount * 100);
-      const yieldPerDough = sellableCount > 0 ? (sellableCount * 100) / doughHundredths : null;
-      const dough = yieldPerDough == null ? null : (units * doughHundredths) / sellableCount / 100;
-      const suggestedDough = dough == null ? null : Math.ceil(dough);
-      const flavor = [...flavors.values()].sort((a, b) => a.localeCompare(b, "pt-BR")).join(" / ");
-      return { flavor, units, recipeId, productionPatternId, lotsCount: productionCount, yieldPerDough, dough, suggestedDough };
-    });
-    demand.sort((left, right) => right.units - left.units || left.flavor.localeCompare(right.flavor, "pt-BR"));
-
+    const demand = estimate(upcoming.flatMap(order => order.items), productionYields(lots));
     return { orders: upcoming, demand, today, until, overdueCount, unitCount };
   }
 
-  globalThis.DoSimPedidosTvModel = Object.freeze({ businessDay, plan, historico });
+  globalThis.DoSimPedidosTvModel = Object.freeze({ businessDay, plan, productionYields, estimate, groupByFlavor });
 })();

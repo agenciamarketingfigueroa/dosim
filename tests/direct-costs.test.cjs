@@ -107,3 +107,26 @@ test("uses each pattern's ingredients, materials, oven time, batches and measure
   assert.equal(calcularPadrao(salgado, fino, lotes, compras, consumo, forno).porBiscoito, null);
   assert.equal(calcularPadrao(salgado, { id: "outro" }, lotes, compras, salgadoConsumo, forno).porBiscoito, null);
 });
+
+test("prices each flavor from comparable lots and applies the chosen package by sold unit", () => {
+  const ficha = { id: "salgado", ingredientes: receita };
+  const lotes = [
+    { sabor: "Tradicional", espessura_mm: 6, massas: 1, biscoitos: 100, perdas: 0 },
+    { sabor: "Salgado", espessura_mm: 3, massas: 1, biscoitos: 205, perdas: 5 },
+    { sabor: "Salgado", espessura_mm: 6, massas: 1, biscoitos: 90, perdas: 0 },
+  ];
+  const { calcularPorSabor, consumoPorSabor } = globalThis.DoSimDirectCosts;
+  const { SALGADO_3_MM } = globalThis.DoSimProductionPatterns;
+  const config = { ...consumo, tempo_forno_minutos: 24 };
+  const registros = [{ receita_id: ficha.id, configuracao: consumo },
+    { receita_id: ficha.id, padrao_id: SALGADO_3_MM, configuracao: config }];
+  assert.equal(consumoPorSabor(ficha.id, "Salgado", registros).registro.configuracao, config);
+  assert.equal(consumoPorSabor(ficha.id, "Tradicional", registros).registro.configuracao, consumo);
+  const resultado = calcularPorSabor(ficha, "Salgado", lotes, compras, config, forno);
+  assert.equal(resultado.producao.yieldPerRecipe, 200);
+  assert.ok(Math.abs(resultado.porBiscoitoSemEmbalagem - 5.24 / 200) < 1e-12);
+  assert.ok(Math.abs(resultado.porBiscoito - (5.24 / 200 + 0.06)) < 1e-12);
+  assert.equal(calcularPorSabor(ficha, "Salgado", lotes, compras, consumo, forno).porBiscoito, null);
+  const comVinculo = [...lotes, { sabor: "Salgado", receita_id: "outra", espessura_mm: 3, massas: 1, biscoitos: 175, perdas: 0 }];
+  assert.equal(calcularPorSabor(ficha, "Salgado", comVinculo, compras, config, forno).producao.yieldPerRecipe, null);
+});

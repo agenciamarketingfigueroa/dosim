@@ -35,7 +35,7 @@
       packagingCostTotal: get("[data-quote-packaging-cost-total]"),
       productionCosts: get("[data-quote-production-costs]"),
       productionRecipe: get("[data-quote-production-recipe]"),
-      productionPattern: get("[data-quote-production-pattern]"),
+      productionFlavor: get("[data-quote-production-flavor]"),
       productionCostStatus: get("[data-quote-production-cost-status]"),
       productionCostRetry: get("[data-quote-production-cost-retry]"),
       productionResults: get("[data-quote-production-results]"),
@@ -125,7 +125,7 @@
       6: { label: "6 cm", unitWeightGrams: 14.4 },
     };
     const SAVORY_TYPES = new Set(["salgado", "congelado"]);
-    const SAVORY_SIZE = { label: "5 cm / 4 mm", unitWeightGrams: 8 };
+    const SAVORY_UNIT_WEIGHT_GRAMS = 8;
     const SAVORY_PRICE_TIERS = {
       salgado: {
         200: { units: 25, price: 18 },
@@ -244,7 +244,7 @@
     });
     const isSavoryByWeight = () => fields.modality.value === "gramatura" && SAVORY_TYPES.has(fields.type.value);
     const usesSelectableSize = () => ["gramatura", "personalizado"].includes(fields.modality.value) && !isSavoryByWeight();
-    const getUnitWeight = () => (isSavoryByWeight() ? SAVORY_SIZE.unitWeightGrams : usesSelectableSize() ? getSelectedSize().unitWeightGrams : GRAMS_PER_UNIT);
+    const getUnitWeight = () => (isSavoryByWeight() ? SAVORY_UNIT_WEIGHT_GRAMS : usesSelectableSize() ? getSelectedSize().unitWeightGrams : GRAMS_PER_UNIT);
     const getSavoryTierByGrams = (grams) => SAVORY_PRICE_TIERS[fields.type.value]?.[Math.round(grams)] || null;
     const getSavoryTierByUnits = (units) =>
       Object.entries(SAVORY_PRICE_TIERS[fields.type.value] || {}).find(([, tier]) => tier.units === units) || null;
@@ -339,18 +339,17 @@
       if (!productionData) return;
       const { receitas, padroes, lotes, insumos, gastos, forno } = productionData;
       const receita = receitas.find(item => item.id === fields.productionRecipe.value);
-      const padrao = padroes.find(item => item.id === fields.productionPattern.value);
-      const historical = fields.productionPattern.value === "historical";
-      const ready = Boolean(receita && (padrao || historical));
+      const sabor = fields.productionFlavor.value;
+      const ready = Boolean(receita && sabor);
       fields.productionResults.hidden = !ready;
       fields.productionCostStatus.textContent = receitas.length
         ? ""
         : "Cadastre uma receita para consultar seu custo.";
       if (!ready) return;
 
-      const gastosDoPadrao = gastos.find(item => item.receita_id === receita.id
-        && (item.padrao_id ?? null) === (padrao?.id ?? null));
-      const dados = globalThis.DoSimDirectCosts.calcularPadrao(receita, padrao, lotes, insumos, gastosDoPadrao?.configuracao, forno);
+      const modelo = globalThis.DoSimDirectCosts;
+      const { registro } = modelo.consumoPorSabor(receita.id, sabor, gastos, padroes);
+      const dados = modelo.calcularPorSabor(receita, sabor, lotes, insumos, registro?.configuracao, forno);
       const moeda = valor => valor == null ? "Pendente de preenchimento" : productionBrl.format(valor);
       const producao = dados.producao;
       fields.productionYield.textContent = producao.productionCount
@@ -370,22 +369,26 @@
         const [receitas, padroes, lotes, insumos, gastos, forno] = await Promise.all([
           auth.receitas(), auth.padroesProducao(), auth.producao(), loadInsumos(), auth.custosProducao(), auth.forno(),
         ]);
-        const padraoLabel = globalThis.DoSimProductionPatterns.label;
         fields.productionRecipe.replaceChildren(new Option("Selecione a receita", ""), ...receitas.map(item => new Option(item.nome, item.id)));
-        fields.productionPattern.replaceChildren(
-          new Option("Selecione o padrão", ""),
-          new Option("Espessura não informada · Histórico", "historical"),
-          ...padroes.map(item => new Option(`${item.grupo === "salgado" ? "Salgado" : "Doce"} · ${padraoLabel(item)}`, item.id)),
-        );
-        fields.productionRecipe.disabled = fields.productionPattern.disabled = !receitas.length;
+        fields.productionRecipe.disabled = !receitas.length;
         productionData = { receitas, padroes, lotes, insumos, gastos, forno };
-        updateProductionCost();
+        updateProductionFlavors();
       } catch {
         fields.productionCostStatus.textContent = "Referências de custo indisponíveis.";
         fields.productionCostRetry.hidden = false;
       } finally {
         loadingProductionData = false;
       }
+    }
+
+    function updateProductionFlavors() {
+      const receita = productionData?.receitas.find(item => item.id === fields.productionRecipe.value);
+      const { saborKey, flavorsForRecipe } = globalThis.DoSimProductionPatterns;
+      const opcoes = receita ? flavorsForRecipe(receita, productionData.lotes) : [];
+      fields.productionFlavor.replaceChildren(new Option("Selecione o sabor", ""), ...opcoes.map(sabor => new Option(sabor, sabor)));
+      fields.productionFlavor.disabled = !receita;
+      fields.productionFlavor.value = opcoes.find(sabor => saborKey(sabor) === saborKey(receita?.nome)) ?? "";
+      updateProductionCost();
     }
 
     const updateQuantityPresentation = () => {
@@ -422,7 +425,7 @@
 
       const unitWeight = getUnitWeight();
       fields.quantityNote.textContent = isSavoryByWeight()
-        ? `Conversão aproximada para o salgado de ${SAVORY_SIZE.label}: ${SAVORY_SIZE.unitWeightGrams} g por unidade.`
+        ? `A tabela comercial usa aproximadamente ${SAVORY_UNIT_WEIGHT_GRAMS} g por unidade.`
         : usesSelectableSize()
         ? `Conversão aproximada para a forma de ${getSelectedSize().label}: ${unitWeight.toLocaleString("pt-BR")} g por unidade.`
         : `Conversão aproximada: ${GRAMS_PER_UNIT} g por unidade.`;
@@ -659,9 +662,7 @@
       const isDelivery = getFulfillment() === "entrega";
       const shippingCents = isDelivery && shippingQuote?.available ? Math.round(shippingQuote.amount * 100) : 0;
       fields.summaryProduct.textContent =
-        isSavoryByWeight()
-          ? `${getPresentationLabel()} · ${SAVORY_SIZE.label}`
-          : usesSelectableSize()
+        usesSelectableSize()
           ? `${getPresentationLabel()} · ${getSelectedSize().label}`
           : getPresentationLabel();
       fields.summaryQuantity.textContent = units && grams
@@ -767,7 +768,7 @@
       if (usesSelectableSize()) {
         lines.push(`*Tamanho da forma:* ${getSelectedSize().label} (aprox. ${getSelectedSize().unitWeightGrams.toLocaleString("pt-BR")} g por unidade)`);
       } else if (isSavoryByWeight()) {
-        lines.push(`*Tamanho:* ${SAVORY_SIZE.label} (aprox. ${SAVORY_SIZE.unitWeightGrams} g por unidade)`);
+        lines.push(`*Peso aproximado por unidade:* ${SAVORY_UNIT_WEIGHT_GRAMS} g`);
       }
 
       if (personalized) {
@@ -822,7 +823,7 @@
     const resetQuote = () => {
       form.reset();
       fields.productionCosts.open = false;
-      updateProductionCost();
+      updateProductionFlavors();
       shippingQuote = null;
       manualPrice = false;
       fields.productPrice.value = "";
@@ -902,8 +903,8 @@
     fields.productionCosts.addEventListener("toggle", () => {
       if (fields.productionCosts.open) loadProductionCost();
     });
-    fields.productionRecipe.addEventListener("change", updateProductionCost);
-    fields.productionPattern.addEventListener("change", updateProductionCost);
+    fields.productionRecipe.addEventListener("change", updateProductionFlavors);
+    fields.productionFlavor.addEventListener("change", updateProductionCost);
     fields.productionCostRetry.addEventListener("click", loadProductionCost);
     fields.deliveryDate.addEventListener("change", updateSummary);
     form.querySelectorAll('input[name="quoteFulfillment"]').forEach((input) => input.addEventListener("change", setDeliveryMode));

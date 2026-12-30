@@ -31,9 +31,8 @@
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=11" defer></script>
-    <script src="/js/production-metrics.js?v=2" defer></script>
     <script src="/js/fotos-producao.js?v=1" defer></script>
-    <script src="/js/receitas.js?v=6" defer></script>
+    <script src="/js/receitas.js?v=7" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
     <link rel="stylesheet" href="/css/receitas.css?v=6" />
   </head>
@@ -178,26 +177,6 @@
               </section>
             </div>
           </section>
-
-          <details class="receitas-painel" id="padroes-de-producao">
-            <summary>Padrões de produção</summary>
-            <ul id="lista-padroes-producao" class="receitas-nota padroes-lista"></ul>
-            <p id="padroes-producao-status" class="receitas-nota" role="status"></p>
-            <button class="order-action" type="button" id="recarregar-padroes" hidden>Recarregar padrões</button>
-            <form class="custos-form" id="padrao-producao-form" inert>
-              <div class="receitas-campos">
-                <label class="orders-field"><span>Nome do padrão</span><input name="nome" maxlength="80" required /></label>
-                <label class="orders-field"><span>Grupo</span>
-                  <select name="grupo" required><option value="">Selecione</option><option value="doce">Doce</option><option value="salgado">Salgado</option></select>
-                </label>
-                <label class="orders-field"><span>Espessura (mm)</span>
-                  <input name="espessura_mm" type="number" inputmode="decimal" min="0.01" max="999.99" step="0.01" required />
-                </label>
-                <label class="orders-field"><span>Cortador ou formato (opcional)</span><input name="formato" maxlength="80" /></label>
-              </div>
-              <button class="btn btn-primary" type="submit">Cadastrar padrão</button>
-            </form>
-          </details>
         </div>
       </section>
     </main>

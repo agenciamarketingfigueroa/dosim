@@ -5,16 +5,10 @@
   const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
   const historico = "historico";
   const PACKAGING = ["Individual", "3x Sim", "Sem Embalagem", "Outro formato"];
-  const FLAVORS = [
-    "Tradicional",
-    "Chocolate",
-    "Canela",
-    "Cappuccino",
-    "Ninho com Nutella",
-    "Ovomaltine",
-    "Queijo",
-    "Queijo para Assar",
-  ];
+  const { SABORES, saborKey, flavorLabel } = DoSimProductionPatterns;
+  const { estimate, productionYields, groupByFlavor } = DoSimPedidosTvModel;
+  const flavorLabels = new Map(SABORES.map(flavor => [saborKey(flavor), flavor]));
+  const numberFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
   document.addEventListener("DOMContentLoaded", async () => {
     const auth = globalThis.DoSimInternalAuth;
@@ -70,7 +64,6 @@
     const details = document.querySelector("[data-orders-packaging-details]");
     const detailsField = document.querySelector("[data-packaging-details]");
     const flavorsContainer = document.querySelector("[data-orders-flavors]");
-    const productionStatus = document.querySelector("[data-orders-production-status]");
     const formError = document.querySelector("[data-orders-form-error]");
     const formTitle = document.querySelector("[data-orders-form-title]");
     const formEyebrow = document.querySelector("[data-orders-form-eyebrow]");
@@ -107,8 +100,7 @@
     let editingOrder = null;
     let editingId = null;
     let toastTimer = null;
-    let recipes = [];
-    let productionPatterns = [];
+    let yields;
 
     const formatOrderNumber = (number) => `DS-${String(number).padStart(4, "0")}`;
 
@@ -148,32 +140,36 @@
       }, 2600);
     };
 
-    const createFlavorFields = () => {
-      flavorsContainer.innerHTML = FLAVORS.map(
+    const createFlavorFields = (items = []) => {
+      const flavors = new Map(flavorLabels);
+      const quantities = new Map();
+      for (const item of items) {
+        const key = saborKey(item.flavor);
+        if (!flavors.has(key)) flavors.set(key, item.flavor);
+        quantities.set(key, (quantities.get(key) ?? 0) + item.quantity);
+      }
+      flavorsContainer.innerHTML = [...flavors.values()].map(
         (flavor, index) => `
           <div class="orders-flavor" data-flavor-row="${index}">
             <label class="orders-flavor-choice">
               <input type="checkbox" value="${escapeHtml(flavor)}" data-flavor-check="${index}" />
-              <span>${escapeHtml(flavor)}</span>
+              <span>${escapeHtml(flavorLabel(flavor) || "Sabor a informar")}</span>
             </label>
             <div class="orders-flavor-qty">
               <button type="button" data-flavor-step="${index}" data-step="-1" disabled aria-label="Diminuir ${escapeHtml(flavor)}">−</button>
               <input type="number" min="1" step="1" value="1" data-flavor-qty="${index}" disabled aria-label="Quantidade de ${escapeHtml(flavor)}" />
               <button type="button" data-flavor-step="${index}" data-step="1" disabled aria-label="Aumentar ${escapeHtml(flavor)}">+</button>
             </div>
-            <div class="orders-flavor-production" data-flavor-production hidden>
-              <label class="orders-field">
-                <span>Receita (opcional)</span>
-                <select data-flavor-recipe disabled aria-label="Receita para ${escapeHtml(flavor)}"></select>
-              </label>
-              <label class="orders-field">
-                <span>Padrão (opcional)</span>
-                <select data-flavor-pattern disabled aria-label="Padrão para ${escapeHtml(flavor)}"></select>
-              </label>
-            </div>
           </div>
         `
       ).join("");
+      flavorRows().forEach((row, index) => {
+        const checkbox = row.querySelector("[data-flavor-check]");
+        const quantity = quantities.get(saborKey(checkbox.value));
+        checkbox.checked = quantity != null;
+        row.querySelector("[data-flavor-qty]").value = String(quantity ?? 1);
+        updateFlavorRow(index);
+      });
     };
 
     const updateFlavorRow = (index) => {
@@ -185,76 +181,39 @@
 
       row.classList.toggle("is-selected", checkbox.checked);
       quantity.disabled = !checkbox.checked;
-      row.querySelector("[data-flavor-production]").hidden = !checkbox.checked;
-      row.querySelector("[data-flavor-recipe]").disabled = !checkbox.checked || !recipes.length;
-      row.querySelector("[data-flavor-pattern]").disabled = !checkbox.checked;
       stepButtons.forEach((button) => {
         if (button instanceof HTMLButtonElement) button.disabled = !checkbox.checked;
       });
     };
 
-    const patternLabel = DoSimProductionPatterns.label;
     const flavorRows = () => flavorsContainer.querySelectorAll("[data-flavor-row]");
 
-    function setProductionSelection(select, options, selected, placeholder) {
-      select.replaceChildren(new Option(placeholder, "", true), ...options.map(item => new Option(item.label, item.id)));
-      if (selected && !options.some(item => item.id === selected)) select.add(new Option("Vínculo salvo", selected));
-      select.value = selected ?? "";
-    }
-
-    function populateProduction(row, item) {
-      setProductionSelection(row.querySelector("[data-flavor-recipe]"), recipes,
-        item?.recipeId, "Selecione a receita");
-      setProductionSelection(row.querySelector("[data-flavor-pattern]"), [
-        { id: historico, label: `${patternLabel(null)} · Histórico` }, ...productionPatterns,
-      ],
-        item?.productionPatternId, "Selecione o padrão");
-    }
-
-    const productionLabel = (item) => {
-      if (!item.productionPatternId) return "";
-      const recipe = recipes.find(recipe => recipe.id === item.recipeId)?.label;
-      if (item.productionPatternId === historico) return [recipe, patternLabel(null), "Histórico"].filter(Boolean).join(" · ");
-      const pattern = productionPatterns.find(pattern => pattern.id === item.productionPatternId)?.label;
-      return recipe && pattern ? `${recipe} · ${pattern}` : "Produção vinculada";
-    };
-
-    async function loadProductionCatalog() {
-      const [recipeResult, patternResult] = await Promise.allSettled([auth.receitas(), auth.padroesProducao()]);
-      if (Array.isArray(recipeResult.value)) recipes = recipeResult.value.map(item => ({ id: item.id, label: item.nome }));
-      if (Array.isArray(patternResult.value)) productionPatterns = patternResult.value.map(item => ({ id: item.id, label: patternLabel(item) }));
-      if (recipeResult.status === "rejected" || patternResult.status === "rejected") {
-        productionStatus.textContent = "O catálogo de produção está indisponível. Você pode registrar o pedido e informar o padrão depois.";
-      } else if (!recipes.length || !productionPatterns.length) {
-        productionStatus.textContent = "Cadastre uma receita e um padrão de produção para vincular ao pedido.";
-      }
-      productionStatus.hidden = !productionStatus.textContent;
-      flavorRows().forEach((row, index) => {
-        populateProduction(row, {
-          recipeId: row.querySelector("[data-flavor-recipe]").value,
-          productionPatternId: row.querySelector("[data-flavor-pattern]").value,
-        });
-        updateFlavorRow(index);
-      });
-      renderOrders();
-    }
-
     function collectItems() {
-      const items = [];
+      const selection = new Map();
       for (const row of flavorRows()) {
         const checkbox = row.querySelector("[data-flavor-check]");
         if (!checkbox.checked) continue;
         const flavor = checkbox.value;
         const parsedQuantity = Number.parseInt(row.querySelector("[data-flavor-qty]").value, 10);
-        const recipe = row.querySelector("[data-flavor-recipe]");
-        const pattern = row.querySelector("[data-flavor-pattern]");
-        if (pattern.value !== historico && Boolean(recipe.value) !== Boolean(pattern.value)) {
-          formError.textContent = `Em ${flavor}, selecione a receita e o padrão. No histórico, a receita é opcional.`;
-          (recipe.value ? pattern : recipe).focus();
-          return null;
-        }
-        const assignment = pattern.value ? { productionPatternId: pattern.value, ...(recipe.value ? { recipeId: recipe.value } : {}) } : {};
-        items.push({ flavor, quantity: Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1, ...assignment });
+        const quantity = Number.isFinite(parsedQuantity) ? Math.max(1, parsedQuantity) : 1;
+        selection.set(saborKey(flavor), { flavor, quantity });
+      }
+
+      const items = [];
+      // Sabores antigos compartilham a quantidade no formulário e mantêm os vínculos salvos no pedido.
+      for (const item of editingOrder?.items ?? []) {
+        const selected = selection.get(saborKey(item.flavor));
+        if (!selected?.quantity) continue;
+        const quantity = Math.min(item.quantity, selected.quantity);
+        const retained = { ...item, quantity };
+        items.push(retained);
+        selected.retained ??= retained;
+        selected.quantity -= quantity;
+      }
+      for (const { flavor, quantity, retained } of selection.values()) {
+        if (!quantity) continue;
+        if (retained) retained.quantity += quantity;
+        else items.push({ flavor, quantity });
       }
       return items;
     }
@@ -286,10 +245,7 @@
       selectClient();
       amountInput.readOnly = false;
       updatePackaging();
-      flavorRows().forEach((row, index) => {
-        populateProduction(row);
-        updateFlavorRow(index);
-      });
+      createFlavorFields();
       if (formError instanceof HTMLElement) formError.textContent = "";
       if (formTitle instanceof HTMLElement) formTitle.textContent = "Adicionar pedido";
       if (formEyebrow instanceof HTMLElement) formEyebrow.textContent = "Novo registro";
@@ -325,12 +281,32 @@
       if (nextDate instanceof HTMLElement) nextDate.textContent = nextOrder ? formatDelivery(nextOrder) : "—";
     };
 
+    function orderEstimate(order) {
+      if (order.completed || yields === undefined) return "";
+      if (yields === null) return "<p>Diário de produção indisponível para previsão.</p>";
+      const forecast = estimate(order.items, yields).map(({ flavor, recipes }) => {
+        const quantity = recipes == null ? "rendimento pendente" : numberFormat.format(recipes);
+        return `${escapeHtml(flavor)} ${quantity}`;
+      });
+      return `<p><strong>Receitas previstas</strong> · ${forecast.join(" · ")}</p>`;
+    }
+
+    async function loadProductionYields() {
+      try {
+        yields = productionYields(await auth.producao());
+      } catch {
+        yields = null;
+      }
+      renderOrders();
+    }
+
     const renderOrders = () => {
       const orders = getFilteredOrders();
       if (emptyMessage instanceof HTMLElement) emptyMessage.hidden = orders.length > 0;
       list.innerHTML = orders
         .map((order) => {
-          const total = order.items.reduce((sum, item) => sum + item.quantity, 0);
+          const flavors = [...groupByFlavor(order.items).values()];
+          const total = flavors.reduce((sum, item) => sum + item.units, 0);
           const delivery = order.deliveryTime ? `${order.deliveryDate}T${order.deliveryTime}` : order.deliveryDate;
           return `
             <article class="order-card ${order.completed ? "is-completed" : ""}" data-order-id="${escapeHtml(order.id)}">
@@ -344,11 +320,9 @@
               <p>${order.customMold ? "Personalizado · Forminha: " + escapeHtml(order.customMold) : "Sem personalização"}</p>
               <p class="order-packaging">Embalagem: ${escapeHtml(order.packaging || "A definir")}${order.packaging === "Outro formato" && order.packagingDetails ? " · " + escapeHtml(order.packagingDetails) : ""}</p>
               <div class="order-card-flavors">
-                ${order.items.map((item) => {
-                  const production = productionLabel(item);
-                  return `<span>${item.quantity}× ${escapeHtml(item.flavor)}${production ? ` · ${escapeHtml(production)}` : ""}</span>`;
-                }).join("")}
+                ${flavors.map(({ units, flavor }) => `<span>${units}× ${escapeHtml(flavor)}</span>`).join("")}
               </div>
+              ${orderEstimate(order)}
               <div class="order-card-actions">
                 <span class="order-card-total">${total} unidade${total === 1 ? "" : "s"}</span>
                 <button class="order-action" type="button" data-order-toggle="${escapeHtml(order.id)}">${order.completed ? "Reabrir" : "Concluir"}</button>
@@ -385,15 +359,7 @@
       deliveryTimeInput.value = order.deliveryTime ?? "";
       updateDeliveryTime();
       occasionInput.value = order.occasion || "";
-      flavorRows().forEach((row, index) => {
-        const checkbox = row.querySelector("[data-flavor-check]");
-        const quantity = row.querySelector("[data-flavor-qty]");
-        const savedItem = order.items.find((item) => item.flavor === checkbox.value);
-        checkbox.checked = Boolean(savedItem);
-        quantity.value = String(savedItem?.quantity || 1);
-        populateProduction(row, savedItem);
-        updateFlavorRow(index);
-      });
+      createFlavorFields(order.items);
       if (formTitle instanceof HTMLElement) formTitle.textContent = "Editar pedido";
       if (formEyebrow instanceof HTMLElement) formEyebrow.textContent = "Atualização";
       if (submitButton instanceof HTMLButtonElement) submitButton.textContent = "Salvar alterações";
@@ -416,7 +382,6 @@
       const deliveryDate = deliveryDateInput.value;
       const deliveryTime = deliveryTimeInput.value;
       const items = collectItems();
-      if (!items) return;
       if (!PACKAGING.includes(packaging.value)) {
         packaging.reportValidity();
         return;
@@ -524,15 +489,13 @@
       retry.onclick = () => location.reload();
       return;
     }
-    createFlavorFields();
     resetForm();
-    loadProductionCatalog();
 
     flavorsContainer.addEventListener("change", (event) => {
       const target = event.target;
       if (target instanceof HTMLInputElement && target.hasAttribute("data-flavor-check")) {
         updateFlavorRow(Number.parseInt(target.getAttribute("data-flavor-check"), 10));
-      } else if (!(target instanceof HTMLSelectElement) || !target.matches("[data-flavor-recipe], [data-flavor-pattern]")) {
+      } else {
         return;
       }
       if (formError instanceof HTMLElement) formError.textContent = "";
@@ -620,6 +583,7 @@
 
     renderAll();
     dashboard.hidden = false;
+    loadProductionYields();
     globalThis.DoSimLembretes?.iniciar();
     const requestedId = new URLSearchParams(location.search).get("pedido");
     if (requestedId && state.orders.some(order => order.id === requestedId)) startEditing(requestedId);
@@ -656,8 +620,6 @@
         if (!item || typeof item.flavor !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1) {
           throw new Error("Item inválido");
         }
-        const legacyCheeseNames = ["Queijo Congelado", "Queijo (Faça Você Mesmo)"];
-        const flavor = legacyCheeseNames.includes(item.flavor) ? "Queijo para Assar" : item.flavor;
         const { recipeId, productionPatternId } = item;
         const invalidRecipe = recipeId && !uuid.test(recipeId);
         const invalidPattern = productionPatternId !== historico && (recipeId || productionPatternId)
@@ -666,7 +628,7 @@
           throw new Error("Receita ou padrão do pedido inválido");
         }
         return {
-          flavor: flavor.slice(0, 80), quantity: item.quantity,
+          flavor: item.flavor.slice(0, 80), quantity: item.quantity,
           ...(productionPatternId ? { productionPatternId } : {}),
           ...(recipeId ? { recipeId } : {}),
         };

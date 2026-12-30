@@ -58,7 +58,9 @@
 }
 .diario-resumo .unidade, .lote-identidade p, .lote-medidas dt { font-size: .78rem; }
 .diario-legenda { margin: .45rem 0 1.1rem; font-size: .88rem; }
-.diario-filtros { margin-top: 1rem; }
+.diario-filtros { display: flex; flex-wrap: wrap; align-items: end; gap: .45rem 1rem; margin-top: 1rem; }
+.diario-filtros label { width: min(100%, 18rem); }
+.diario-filtros p { margin: 0 0 .55rem; }
 .diario-total { margin: 0; padding-top: .8rem; border-top: 1px solid var(--line); }
 .diario-medias-tempo dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .diario-medias-tempo .diario-legenda { margin: .9rem 0 0; }
@@ -167,7 +169,7 @@
 .producao-tempos legend { padding-inline: .35rem; font-weight: 750; }
 .producao-tempos p { margin: 0 0 .8rem; color: var(--muted); font-size: .85rem; }
 .producao-tempos .producao-campos { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
-.producao-classificacao .producao-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#lote-receita label { max-width: 26rem; }
 .producao-campos small { font-weight: 500; }
 #lote-form input:not([type="checkbox"]), #lote-form textarea {
   width: 100%;

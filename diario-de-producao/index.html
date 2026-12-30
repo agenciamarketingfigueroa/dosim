@@ -31,10 +31,10 @@
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=11" defer></script>
-    <script src="/js/production-metrics.js?v=2" defer></script>
-    <script src="/js/producao.js?v=14" defer></script>
+    <script src="/js/production-metrics.js?v=3" defer></script>
+    <script src="/js/producao.js?v=15" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/producao.css?v=7" />
+    <link rel="stylesheet" href="/css/producao.css?v=8" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -62,12 +62,9 @@
                   <label class="orders-field"><span>Data de produção</span>
                     <input name="data_producao" type="date" required /></label>
                   <label class="orders-field"><span>Sabor</span>
-                    <input name="sabor" type="text" list="sabores" maxlength="80" required placeholder="Escolha ou digite o sabor" /></label>
-                  <datalist id="sabores">
-                    <option value="Tradicional"></option><option value="Chocolate"></option><option value="Canela"></option>
-                    <option value="Cappuccino"></option><option value="Ninho com Nutella"></option><option value="Ovomaltine"></option>
-                    <option value="Queijo"></option><option value="Queijo para Assar"></option>
-                  </datalist>
+                    <input name="sabor" type="text" list="sabores" maxlength="80" required placeholder="Escolha ou digite o sabor" aria-describedby="espessura-pelo-sabor" />
+                    <small id="espessura-pelo-sabor" aria-live="polite"></small></label>
+                  <datalist id="sabores"></datalist>
                   <label class="orders-field"><span>Quantidade de massas feitas</span>
                     <input name="massas" inputmode="decimal" type="text" maxlength="12" required placeholder="Ex.: 2" /></label>
                   <label class="orders-field"><span>Peso total das massas do lote (g)</span>
@@ -79,16 +76,11 @@
                 </div>
                 <label class="diario-parcial"><input name="corte_parcial" type="checkbox" /> Ainda há massa para cortar (corte parcial)</label>
               </fieldset>
-              <fieldset class="producao-tempos producao-classificacao" id="lote-classificacao">
-                <legend>Receita e padrão do lote</legend>
-                <div class="producao-campos">
-                  <label class="orders-field"><span>Receita vinculada</span>
-                    <select name="receita_id" disabled><option value="">Sem receita vinculada</option></select>
-                    <small id="receitas-status" role="status" hidden></small></label>
-                  <label class="orders-field"><span>Padrão de produção</span>
-                    <select name="padrao_id" aria-describedby="padrao-ajuda" disabled><option value="">Espessura não informada</option></select>
-                    <small id="padrao-ajuda">Selecione a receita para informar a espessura e o formato do lote.</small></label>
-                </div>
+              <fieldset class="producao-tempos" id="lote-receita" hidden disabled>
+                <legend>Receita do caderninho</legend>
+                <label class="orders-field"><span>Receita vinculada (opcional)</span>
+                  <select name="receita_id" disabled><option value="">Sem receita vinculada</option></select>
+                  <small id="receitas-status" role="status" hidden></small></label>
               </fieldset>
               <fieldset class="producao-tempos" id="lote-tempos" aria-describedby="tempos-ajuda">
                 <legend>Tempos de produção (opcionais)</legend>
@@ -120,11 +112,10 @@
           </div>
 
           <section class="diario-resumo" aria-labelledby="resumo-titulo">
-            <h2 id="resumo-titulo">Rendimento por padrão</h2>
-            <div class="producao-campos diario-filtros">
-              <label class="orders-field"><span>Grupo</span><select id="filtro-grupo" disabled></select></label>
-              <label class="orders-field"><span>Receita</span><select id="selecao-tempos" disabled></select></label>
-              <label class="orders-field"><span>Padrão de produção</span><select id="filtro-padrao" disabled></select></label>
+            <h2 id="resumo-titulo">Rendimento por sabor</h2>
+            <div class="diario-filtros">
+              <label class="orders-field"><span>Sabor</span><select id="filtro-sabor" aria-describedby="producao-espessura" disabled></select></label>
+              <p class="diario-legenda" id="producao-espessura"></p>
             </div>
             <dl aria-live="polite">
               <div><dt>Rendimento vendável</dt><dd id="media-rendimento">—</dd><dd class="unidade">biscoitos por receita</dd></div>
@@ -134,11 +125,12 @@
             </dl>
             <p class="diario-legenda" id="producao-amostra">Carregando produções…</p>
             <p class="diario-legenda" id="producao-medidas" hidden></p>
+            <p class="diario-legenda" id="producao-historica" hidden></p>
             <p class="diario-legenda diario-total">Perdas registradas em todos os lotes · <strong id="total-perdas">—</strong> unidades</p>
           </section>
 
           <section class="diario-resumo diario-medias-tempo" aria-labelledby="medias-tempo-titulo">
-            <h2 id="medias-tempo-titulo">Tempos médios do padrão selecionado</h2>
+            <h2 id="medias-tempo-titulo">Tempos médios por sabor</h2>
             <dl aria-live="polite">
               <div><dt>Trabalho ativo por receita</dt><dd id="tempo-ativo-receita">—</dd><dd class="unidade">minutos por receita</dd></div>
               <div><dt>Trabalho ativo por biscoito vendável</dt><dd id="tempo-ativo-biscoito">—</dd><dd class="unidade">minutos por biscoito</dd></div>

@@ -44,6 +44,24 @@ drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean);
 drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean);
+drop function if exists public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean);
+
+create or replace function dosim_private.sabor_producao_canonico(sabor text) returns text
+language sql immutable set search_path = '' as $$
+  select case
+    when chave in ('queijo', 'queijo para assar', 'queijo congelado', 'queijo (faca voce mesmo)',
+      'queijo para assar (congelado)', 'queijo para assar · congelado') then 'salgado'
+    when chave = 'capuccino' then 'cappuccino'
+    when chave = 'ovo maltine' then 'ovomaltine'
+    else chave
+  end
+  from (
+    select trim(regexp_replace(regexp_replace(normalize(lower(coalesce(sabor, '')), NFD),
+      U&'[\0300-\036f]', '', 'g'), '[[:space:]]+', ' ', 'g')) as chave
+  ) normalizado
+$$;
+revoke all on function dosim_private.sabor_producao_canonico(text) from public,anon,authenticated;
+
 create or replace function public.dosim_producao(
   lote uuid default null, massas numeric default null, gramas numeric default null,
   biscoitos integer default null, anterior uuid default null, operacao uuid default null, sabor text default null,
@@ -52,11 +70,15 @@ create or replace function public.dosim_producao(
   dados_perdidos boolean default null, prep_minutes numeric default null, shaping_minutes numeric default null,
   packaging_minutes numeric default null, oven_minutes_per_batch numeric default null, tempos_informados boolean default false,
   receita_id uuid default null, somente_tempos boolean default false,
-  padrao_id uuid default null, padrao_informado boolean default false, somente_classificacao boolean default false
+  padrao_id uuid default null, padrao_informado boolean default false, somente_classificacao boolean default false,
+  classificacao_por_sabor boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   atual dosim_private.producao%rowtype;
   padrao dosim_private.padroes_producao%rowtype;
+  automatico boolean := coalesce(classificacao_por_sabor, false);
+  sabor_canonico text;
+  classificar_sabor boolean := false;
 begin
   if not exists (select 1 from dosim_private.equipe e where e.usuario = auth.uid()) then
     raise insufficient_privilege using message = 'Conta sem acesso ao diário';
@@ -70,12 +92,23 @@ begin
       if atual.versao is distinct from anterior then
         raise sqlstate 'PT409' using message = 'O lote mudou em outro aparelho';
       end if;
-      if (padrao_informado or somente_classificacao) and $22 is not null then
+      if automatico then
+        sabor_canonico := dosim_private.sabor_producao_canonico(sabor);
+        padrao.grupo := case when sabor_canonico = 'salgado' then 'salgado' else 'doce' end;
+        padrao.espessura_mm := case when sabor_canonico = 'salgado' then 3 else 6 end;
+        classificar_sabor := atual.id is null
+          or sabor_canonico is distinct from dosim_private.sabor_producao_canonico(atual.sabor);
+      elsif (padrao_informado or somente_classificacao) and $22 is not null then
         if $20 is null then raise exception 'Vincule a receita antes de classificar o lote'; end if;
         select p.* into padrao from dosim_private.padroes_producao p where p.id = $22;
         if padrao.id is null then raise exception 'Padrão de produção não encontrado'; end if;
       end if;
-      if somente_classificacao then
+      if somente_classificacao and automatico then
+        if atual.id is null then raise exception 'Lote não encontrado'; end if;
+        update dosim_private.producao p set receita_id = $20,
+          padrao_id = case when $20 is null then null else p.padrao_id end,
+          versao = operacao where p.id = lote;
+      elsif somente_classificacao then
         if atual.id is null then raise exception 'Lote não encontrado'; end if;
         update dosim_private.producao p set receita_id = $20, padrao_id = padrao.id,
           grupo = padrao.grupo, espessura_mm = padrao.espessura_mm, formato = padrao.formato,
@@ -102,7 +135,7 @@ begin
             coalesce(trim($11), ''), $15, $16, $17, $18, $20, padrao.id, padrao.grupo, padrao.espessura_mm, padrao.formato
           from dosim_private.producao p;
       else
-        if atual.padrao_id is not null and tempos_informados and not coalesce(padrao_informado, false)
+        if not automatico and atual.padrao_id is not null and tempos_informados and not coalesce(padrao_informado, false)
            and atual.receita_id is distinct from $20 then
           raise sqlstate 'PT409' using message = 'Reabra o diário para alterar a receita e o padrão do lote';
         end if;
@@ -115,10 +148,26 @@ begin
           packaging_minutes = case when tempos_informados then $17 else p.packaging_minutes end,
           oven_minutes_per_batch = case when tempos_informados then $18 else p.oven_minutes_per_batch end,
           receita_id = case when tempos_informados or padrao_informado then $20 else p.receita_id end,
-          padrao_id = case when padrao_informado then padrao.id else p.padrao_id end,
-          grupo = case when padrao_informado then padrao.grupo else p.grupo end,
-          espessura_mm = case when padrao_informado then padrao.espessura_mm else p.espessura_mm end,
-          formato = case when padrao_informado then padrao.formato else p.formato end
+          padrao_id = case
+            when automatico and (classificar_sabor or ((tempos_informados or padrao_informado) and $20 is null)) then null
+            when not automatico and padrao_informado then padrao.id
+            else p.padrao_id
+          end,
+          grupo = case
+            when classificar_sabor then padrao.grupo
+            when not automatico and padrao_informado then padrao.grupo
+            else p.grupo
+          end,
+          espessura_mm = case
+            when classificar_sabor then padrao.espessura_mm
+            when not automatico and padrao_informado then padrao.espessura_mm
+            else p.espessura_mm
+          end,
+          formato = case
+            when classificar_sabor then null
+            when not automatico and padrao_informado then padrao.formato
+            else p.formato
+          end
           where p.id = lote;
       end if;
     end if;
@@ -127,7 +176,7 @@ begin
     from dosim_private.producao p);
 end;
 $$;
-revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean) from public,anon;
-grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean) to authenticated;
+revoke all on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean) from public,anon;
+grant execute on function public.dosim_producao(uuid,numeric,numeric,integer,uuid,uuid,text,date,integer,boolean,text,boolean,boolean,boolean,numeric,numeric,numeric,numeric,boolean,uuid,boolean,uuid,boolean,boolean,boolean) to authenticated;
 notify pgrst, 'reload schema';
 commit;

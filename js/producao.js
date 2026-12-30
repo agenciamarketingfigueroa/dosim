@@ -15,19 +15,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   const corpo = document.querySelector("#lotes");
   const salvar = form.querySelector('[type="submit"]');
   const dadosLote = document.querySelector("#lote-dados");
-  const classificacaoLote = document.querySelector("#lote-classificacao");
+  const receitaLote = document.querySelector("#lote-receita");
   const temposLote = document.querySelector("#lote-tempos");
   const observacao = document.querySelector("#lote-observacao");
   const fornoAjuda = document.querySelector("#forno-ajuda");
   const receita = form.elements.receita_id;
-  const padrao = form.elements.padrao_id;
-  const padraoAjuda = document.querySelector("#padrao-ajuda");
+  const sabor = form.elements.sabor;
+  const espessuraPeloSabor = document.querySelector("#espessura-pelo-sabor");
   const receitasStatus = document.querySelector("#receitas-status");
-  const filtroGrupo = document.querySelector("#filtro-grupo");
-  const selecaoTempos = document.querySelector("#selecao-tempos");
-  const filtroPadrao = document.querySelector("#filtro-padrao");
+  const filtroSabor = document.querySelector("#filtro-sabor");
   const amostra = document.querySelector("#producao-amostra");
   const medidas = document.querySelector("#producao-medidas");
+  const espessuraMedia = document.querySelector("#producao-espessura");
+  const historicoEspessura = document.querySelector("#producao-historica");
   const amostraTempos = document.querySelector("#medias-tempo-amostra");
   const indicadoresTempo = {
     activeMinutesPerRecipe: document.querySelector("#tempo-ativo-receita"),
@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   const metricas = globalThis.DoSimProductionMetrics;
   const classificacoes = globalThis.DoSimProductionPatterns;
+  const saboresConhecidos = new Map(classificacoes.SABORES.map(nome => [classificacoes.saborKey(nome), nome]));
   const camposTempo = ["prep_minutes", "shaping_minutes", "packaging_minutes", "oven_minutes_per_batch"];
   const numero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
   const media = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
@@ -44,20 +45,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   const dataBr = valor => valor.split("-").reverse().join("/");
   const minutos = valor => valor == null ? "A informar" : numero.format(valor) + " min";
   const formatoNumero = valor => valor == null ? "—" : numero.format(valor);
-  const nomesGrupos = { doce: "Doces", salgado: "Salgados", historico: "Grupo não informado" };
-  const semEspessura = "Espessura não informada";
   const acoesEdicao = {
     lote: ["Editar lote ", "Salvar lote"],
-    classificacao: ["Classificar lote ", "Salvar classificação"],
+    receita: ["Vincular receita ao lote ", "Salvar vínculo"],
     tempos: ["Informar tempos do lote ", "Salvar tempos"],
   };
   const parametros = new URLSearchParams(location.search);
   let lotesAtuais = [];
-  let filtrosAlterados = false;
   let modoEdicao = "lote";
   let receitas;
-  let padroes;
-  let falhaPadroes = false;
   let edicao, id, tentativa, ocupado = false;
 
   function prepararReceita(vinculo = "") {
@@ -70,24 +66,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function rotuloEspessura(item) {
-    if (item.espessura_mm == null) return semEspessura;
-    return [numero.format(item.espessura_mm) + " mm", item.formato].filter(Boolean).join(" · ");
+    if (item.espessura_mm == null) {
+      if (espessuraHistorica(item)) return "Espessura não informada · Histórico";
+      const regra = classificacoes.profile(item.sabor);
+      return regra ? `${regra.espessura_mm} mm pelo sabor` : "Espessura não informada";
+    }
+    return [numero.format(item.espessura_mm) + " mm", item.formato, espessuraHistorica(item) ? "Histórico" : ""].filter(Boolean).join(" · ");
   }
 
-  function prepararPadrao(vinculo = "") {
-    const opcoes = [new Option(semEspessura, "")];
-    for (const item of padroes || []) {
-      opcoes.push(new Option(classificacoes.label(item), item.id));
-    }
-    if (vinculo && !padroes?.some(item => item.id === vinculo)) {
-      opcoes.push(new Option(edicao ? rotuloEspessura(edicao) : "Padrão vinculado", vinculo));
-    }
-    padrao.replaceChildren(...opcoes);
-    padrao.value = vinculo;
-    padrao.disabled = !receita.value || !padroes;
-    padraoAjuda.textContent = falhaPadroes
-      ? "O catálogo de padrões está indisponível. Os vínculos já informados são mantidos."
-      : "Selecione a receita e o padrão usado neste lote.";
+  function espessuraHistorica(lote) {
+    return Boolean(lote.sabor) && !classificacoes.matchesFlavor(lote, lote.sabor);
+  }
+
+  function mostrarEspessura() {
+    const perfil = classificacoes.profile(sabor.value);
+    const espessuraMantida = perfil && classificacoes.saborKey(edicao?.sabor) === classificacoes.saborKey(sabor.value);
+    const texto = espessuraMantida ? `Espessura do lote · ${rotuloEspessura(edicao)}`
+      : perfil ? `Espessura pelo sabor · ${perfil.espessura_mm} mm` : "Salgado usa 3 mm. Os demais sabores usam 6 mm.";
+    if (espessuraPeloSabor.textContent !== texto) espessuraPeloSabor.textContent = texto;
   }
 
   function mostrarReceita(rotulo) {
@@ -96,15 +92,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     rotulo.hidden = !nome;
   }
 
-  function mostrarIndicadores(grupo) {
-    const dados = grupo && metricas.summarize(lotesAtuais.filter(lote => classificacoes.matches(lote, grupo)));
+  function mostrarIndicadores() {
+    const nomeSabor = filtroSabor.value;
+    const perfil = classificacoes.profile(nomeSabor);
+    const dados = perfil && metricas.summarize(lotesAtuais.filter(lote => classificacoes.matchesFlavor(lote, nomeSabor)));
+    espessuraMedia.textContent = perfil ? `Espessura pelo sabor · ${perfil.espessura_mm} mm` : "";
     document.querySelector("#media-rendimento").textContent = formatoNumero(dados?.yieldPerRecipe);
     document.querySelector("#lotes-amostra").textContent = formatoNumero(dados?.productionCount);
     document.querySelector("#receitas-amostra").textContent = formatoNumero(dados?.recipeCount);
     document.querySelector("#vendaveis-amostra").textContent = formatoNumero(dados?.sellableCount);
-    amostra.textContent = !grupo ? "Os rendimentos aparecem quando há uma receita ou um sabor registrado no lote."
+    amostra.textContent = !perfil ? "Selecione um sabor para consultar seu rendimento."
       : dados.latestDate ? `Última produção concluída da amostra em ${dataBr(dados.latestDate)}.`
       : "Aguardando primeira produção";
+    const chave = classificacoes.saborKey(nomeSabor);
+    const antigos = lotesAtuais.filter(lote => classificacoes.saborKey(lote.sabor) === chave && espessuraHistorica(lote)).length;
+    historicoEspessura.hidden = !antigos;
+    historicoEspessura.textContent = antigos === 1 ? "1 lote sem espessura comparável segue no histórico."
+      : `${antigos} lotes sem espessura comparável seguem no histórico.`;
     const extras = [];
     if (dados?.avgWeight != null) extras.push(`Peso médio ${numero.format(dados.avgWeight)} g por receita`);
     if (dados?.avgLosses != null) extras.push(`Perdas médias ${numero.format(dados.avgLosses)} unidades por receita`);
@@ -119,28 +123,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       : "Os tempos aparecem conforme os lotes finalizados são medidos.";
   }
 
-  function preencherFiltro(campo, opcoes, preferido, vazio) {
-    campo.replaceChildren(...Array.from(opcoes, ([valor, nome]) => new Option(nome, valor)));
-    if (!opcoes.size) campo.append(new Option(vazio, ""));
-    campo.disabled = !opcoes.size;
-    if (opcoes.has(preferido)) campo.value = preferido;
-  }
-
-  function prepararFiltros() {
-    const grupos = classificacoes.groups(lotesAtuais, Array.from(receitas?.values() || []), padroes || []);
-    const chaveGrupo = item => item.grupo || "historico";
-    const chaveReceita = item => item.receita_id || "sabor:" + item.sabor;
-    const destino = !filtrosAlterados && parametros.has("receita") && grupos.find(item =>
-      item.receita_id === parametros.get("receita") && (!parametros.has("padrao") || item.padrao_id === parametros.get("padrao")));
-    const gruposDisponiveis = new Map(grupos.map(item => [chaveGrupo(item), nomesGrupos[chaveGrupo(item)]]));
-    preencherFiltro(filtroGrupo, gruposDisponiveis, destino ? chaveGrupo(destino) : filtroGrupo.value, "Sem grupos");
-    const porGrupo = grupos.filter(item => chaveGrupo(item) === filtroGrupo.value);
-    const receitasDisponiveis = new Map(porGrupo.map(item => [chaveReceita(item), item.receitaNome]));
-    preencherFiltro(selecaoTempos, receitasDisponiveis, destino ? chaveReceita(destino) : selecaoTempos.value, "Sem receitas");
-    const porReceita = porGrupo.filter(item => chaveReceita(item) === selecaoTempos.value);
-    const padroesDisponiveis = new Map(porReceita.map(item => [item.key, item.padraoNome || rotuloEspessura(item)]));
-    preencherFiltro(filtroPadrao, padroesDisponiveis, destino?.key || filtroPadrao.value, "Sem padrões");
-    mostrarIndicadores(porReceita.find(item => item.key === filtroPadrao.value));
+  function prepararFiltro(preferido = filtroSabor.value) {
+    const opcoes = new Map(saboresConhecidos);
+    for (const lote of lotesAtuais) {
+      const chave = classificacoes.saborKey(lote.sabor);
+      if (chave && !opcoes.has(chave)) opcoes.set(chave, lote.sabor.trim());
+    }
+    const destino = parametros.has("receita") && lotesAtuais.find(lote => lote.receita_id === parametros.get("receita") && lote.sabor);
+    const chave = classificacoes.saborKey(preferido || parametros.get("sabor") || destino?.sabor);
+    filtroSabor.replaceChildren(...Array.from(opcoes.values(), nome => new Option(nome, nome)));
+    filtroSabor.disabled = !opcoes.size;
+    if (opcoes.has(chave)) filtroSabor.value = opcoes.get(chave);
+    mostrarIndicadores();
   }
 
   async function carregarReceitas() {
@@ -148,23 +142,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const dados = await auth.receitas();
       receitas = new Map(dados.map(item => [item.id, item]));
       prepararReceita(receita.value);
-      prepararPadrao(padrao.value);
+      if (!painel.hidden && modoEdicao === "receita") salvar.disabled = false;
       corpo.querySelectorAll(".lote-receita[data-receita-id]").forEach(mostrarReceita);
-      prepararFiltros();
     } catch {
-      receitasStatus.textContent = "Receitas indisponíveis. Você pode salvar os demais dados do lote.";
+      receitasStatus.textContent = "Receitas indisponíveis no momento.";
       receitasStatus.hidden = false;
     }
-  }
-
-  async function carregarPadroes() {
-    try {
-      padroes = await auth.padroesProducao();
-    } catch {
-      falhaPadroes = true;
-    }
-    prepararPadrao(padrao.value);
-    prepararFiltros();
   }
 
   function preparar(lote = null, modo = "lote") {
@@ -174,18 +157,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     tentativa = null;
     form.reset();
     dadosLote.hidden = dadosLote.disabled = modo !== "lote";
-    classificacaoLote.hidden = classificacaoLote.disabled = modo === "tempos";
-    temposLote.hidden = temposLote.disabled = modo === "classificacao";
+    receitaLote.hidden = receitaLote.disabled = modo !== "receita";
+    temposLote.hidden = temposLote.disabled = modo === "receita";
     observacao.hidden = modo !== "lote";
     fornoAjuda.hidden = Boolean(lote);
     form.elements.data_producao.value = lote?.data_producao || calendario.format(new Date());
-    form.elements.sabor.setCustomValidity("");
+    sabor.setCustomValidity("");
     for (const campo of ["massas", "gramas"]) {
       form.elements[campo].setCustomValidity("");
       if (lote) form.elements[campo].value = String(lote[campo]).replace(".", ",");
     }
     prepararReceita(lote?.receita_id || "");
-    prepararPadrao(lote?.padrao_id || "");
     for (const campo of camposTempo) {
       const valor = lote ? lote[campo] : campo === "oven_minutes_per_batch" ? 32 : null;
       form.elements[campo].setCustomValidity("");
@@ -196,9 +178,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       form.elements.perdas.value = lote.perdas ?? "";
       form.elements.corte_parcial.checked = Boolean(lote.corte_parcial);
       form.elements.observacao.value = lote.observacao || "";
-      form.elements.sabor.value = lote.sabor || "";
+      sabor.value = lote.sabor || "";
       if (!lote.sabor) form.elements.gramas.value = "";
     }
+    mostrarEspessura();
     const [acao, gravar] = acoesEdicao[modo];
     titulo.textContent = lote ? acao + codigo(lote) : "Registrar lote";
     salvar.textContent = gravar;
@@ -209,6 +192,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     preparar(lote, modo);
     painel.hidden = false;
     novo.disabled = true;
+    salvar.disabled = modo === "receita" && !receitas;
     novo.setAttribute("aria-expanded", "true");
     status.textContent = "";
     campo.focus();
@@ -225,6 +209,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function fecharFormulario(idLote) {
     painel.hidden = true;
     novo.disabled = false;
+    salvar.disabled = false;
     novo.setAttribute("aria-expanded", "false");
     preparar();
     (document.getElementById("acoes-" + idLote) || novo).focus();
@@ -270,7 +255,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return botaoDeSituacao(lote, "fora_das_medias", rotulo, resultado);
   }
 
-  function renderizar(lotes) {
+  function renderizar(lotes, saborPreferido) {
     lotesAtuais = lotes;
     corpo.replaceChildren();
     let totalPerdas = 0;
@@ -285,7 +270,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         rotuloReceita.dataset.receitaId = lote.receita_id;
         mostrarReceita(rotuloReceita);
       }
-      linha.querySelector(".lote-padrao").textContent = [nomesGrupos[lote.grupo], rotuloEspessura(lote)].filter(Boolean).join(" · ");
+      linha.querySelector(".lote-padrao").textContent = rotuloEspessura(lote);
       linha.querySelector(".lote-codigo").textContent = codigo(lote);
       const dia = linha.querySelector("time");
       dia.dateTime = lote.data_producao;
@@ -312,6 +297,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else if (lote.perdas > lote.biscoitos) {
         situacao.textContent = "Revisar perdas";
         situacao.dataset.tipo = "pendente";
+      } else if (!classificacoes.profile(lote.sabor)) {
+        situacao.textContent = "Sabor a informar";
+        situacao.dataset.tipo = "pendente";
+      } else if (espessuraHistorica(lote)) {
+        situacao.textContent = "Histórico separado";
+        situacao.dataset.tipo = "inativo";
       } else {
         situacao.textContent = "Nas médias";
       }
@@ -328,7 +319,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       acoes.append(
         botaoDeEdicao(lote, "Editar lote", form.elements.massas),
-        botaoDeEdicao(lote, "Classificar lote", receita, "classificacao"),
+        botaoDeEdicao(lote, "Vincular receita", receita, "receita"),
         botaoDeEdicao(lote, "Informar tempos", form.elements.prep_minutes, "tempos"),
       );
       if (!lote.dados_perdidos) {
@@ -336,7 +327,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const rotulo = lote.corte_parcial ? "Atualizar corte" : "Informar quantidade";
           acoes.append(botaoDeEdicao(lote, rotulo, form.elements.biscoitos));
         }
-        acoes.append(botaoMedias(lote, incompleto));
+        if (!espessuraHistorica(lote)) acoes.append(botaoMedias(lote, incompleto));
       }
       if (incompleto || lote.dados_perdidos) {
         const rotulo = lote.dados_perdidos ? "Desfazer marcação" : "Marcar dados como perdidos";
@@ -357,7 +348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       corpo.append(vazio);
     }
     document.querySelector("#total-perdas").textContent = numero.format(totalPerdas);
-    prepararFiltros();
+    prepararFiltro(saborPreferido);
   }
 
   function decimal(input, minimo = 0.01) {
@@ -370,39 +361,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return valor;
   }
-  form.oninput = event => event.target.setCustomValidity("");
-  receita.onchange = () => prepararPadrao(receita.value ? padrao.value : "");
-  for (const campo of [filtroGrupo, selecaoTempos, filtroPadrao]) {
-    campo.onchange = () => {
-      filtrosAlterados = true;
-      prepararFiltros();
-    };
-  }
+  form.oninput = event => {
+    event.target.setCustomValidity("");
+    if (event.target === sabor) mostrarEspessura();
+  };
+  filtroSabor.onchange = mostrarIndicadores;
   novo.onclick = () => abrirFormulario(null, form.elements.data_producao);
   cancelar.onclick = () => { fecharFormulario(edicao?.id); status.textContent = ""; };
   recarregar.onclick = () => location.reload();
-
-  function lerClassificacao() {
-    return { receita_id: receita.value || null, padrao_id: padrao.value || null, padrao_informado: true };
-  }
 
   function lerDadosLote() {
     const massas = decimal(form.elements.massas);
     if (massas === null) return null;
     const gramas = decimal(form.elements.gramas);
     if (gramas === null || !form.reportValidity()) return null;
-    const sabor = form.elements.sabor.value.trim();
-    if (!sabor) {
-      form.elements.sabor.setCustomValidity("Informe o sabor do lote.");
-      form.elements.sabor.reportValidity();
+    const informado = sabor.value.trim();
+    if (!informado) {
+      sabor.setCustomValidity("Informe o sabor do lote.");
+      sabor.reportValidity();
       return null;
     }
+    const mesmoSabor = edicao && classificacoes.saborKey(informado) === classificacoes.saborKey(edicao.sabor);
+    const nomeSabor = mesmoSabor ? edicao.sabor : classificacoes.flavorLabel(informado);
     return {
-      data_producao: form.elements.data_producao.value, sabor, massas, gramas,
+      data_producao: form.elements.data_producao.value, sabor: nomeSabor, massas, gramas,
       biscoitos: form.elements.biscoitos.value === "" ? null : form.elements.biscoitos.valueAsNumber,
       corte_parcial: form.elements.corte_parcial.checked, observacao: form.elements.observacao.value.trim(),
       perdas: form.elements.perdas.value === "" ? null : form.elements.perdas.valueAsNumber,
-      perdas_pendentes: form.elements.perdas.value === "", tempos_informados: true, ...lerClassificacao(),
+      perdas_pendentes: form.elements.perdas.value === "", tempos_informados: true,
+      receita_id: edicao?.receita_id ?? null, classificacao_por_sabor: true,
     };
   }
 
@@ -410,8 +397,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     event.preventDefault();
     if (ocupado || salvar.disabled) return;
     let dados;
-    if (modoEdicao === "classificacao") dados = { somente_classificacao: true, ...lerClassificacao() };
-    else if (modoEdicao === "tempos") dados = { somente_tempos: true };
+    if (modoEdicao === "receita") {
+      if (!receitas) return;
+      dados = { somente_classificacao: true, classificacao_por_sabor: true, receita_id: receita.value || null };
+    } else if (modoEdicao === "tempos") dados = { somente_tempos: true };
     else dados = lerDadosLote();
     if (!dados) return;
     const tempos = {};
@@ -431,8 +420,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     status.textContent = "Salvando lote…";
     try {
       const lotes = await auth.producao({ ...valores, operacao: tentativa.operacao });
-      renderizar(lotes);
-      status.textContent = "Lote " + codigo(lotes.find(lote => lote.id === id)) + " salvo.";
+      const atualizado = lotes.find(lote => lote.id === id);
+      renderizar(lotes, modoEdicao === "lote" ? atualizado.sabor : undefined);
+      status.textContent = "Lote " + codigo(atualizado) + " salvo.";
       fecharFormulario(id);
     } catch (erro) {
       status.textContent = erro.message;
@@ -440,9 +430,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     } finally { ocupado = form.inert = false; }
   };
   document.querySelector("[data-diario]").hidden = false;
+  document.querySelector("#sabores").replaceChildren(...Array.from(saboresConhecidos.values(), nome => new Option(nome, nome)));
   preparar();
   carregarReceitas();
-  carregarPadroes();
   status.textContent = "Carregando diário…";
   try {
     renderizar(await auth.producao());

@@ -62,17 +62,6 @@
 .receitas-nota + .receitas-nota { margin-top: .5rem; }
 .custos-aviso { margin-top: 1rem; }
 .custos-selecao { margin-block: .75rem; }
-.custos-navegacao { display: flex; flex-wrap: wrap; gap: .5rem; }
-.custos-navegacao a {
-  padding: .55rem .9rem;
-  border: 1px solid var(--line);
-  border-radius: .65rem;
-  color: var(--primary-strong);
-  font-weight: 700;
-  text-decoration: none;
-}
-.custos-navegacao a[aria-current] { border-color: var(--primary-strong); background: #f5eee4; }
-.custos-navegacao a:hover { text-decoration: underline; }
 .custos-painel:not([hidden]) { display: grid; gap: 1.25rem; }
 .custos-detalhe { margin-top: .5rem; }
 .custos-opcoes > summary { font-size: 1rem; }
@@ -104,9 +93,6 @@
 .foto-producao form { display: grid; gap: .5rem; justify-items: start; }
 .foto-producao .orders-field { width: 100%; min-width: 0; }
 .receita-fotos h4 { margin-bottom: .65rem; }
-.padroes-lista { margin-block: 1rem; padding-inline-start: 1.2rem; }
-.padroes-lista li + li { margin-top: .3rem; }
-#padrao-producao-form > button { justify-self: start; }
 .receitas-painel .custos-comparacao { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
 .receitas-painel .custos-comparacao div { display: grid; align-content: start; padding: .7rem; background: var(--surface); border: 1px solid var(--line); border-radius: .65rem; }
 .receitas-painel .custos-comparacao dd { text-align: left; overflow-wrap: anywhere; }
