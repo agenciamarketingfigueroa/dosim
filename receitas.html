@@ -34,7 +34,7 @@
     <script src="/js/fotos-producao.js?v=1" defer></script>
     <script src="/js/receitas.js?v=8" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=8" />
+    <link rel="stylesheet" href="/css/receitas.css?v=9" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -155,8 +155,8 @@
                 </div>
                 <dl id="receita-ingredientes-lista"></dl>
                 <p id="receita-ingredientes-vazio" class="receitas-nota">Ingredientes a informar.</p>
-                <section class="receita-fotos" id="fotos-ingredientes" aria-labelledby="fotos-ingredientes-titulo" hidden>
-                  <h4 id="fotos-ingredientes-titulo">Fotos dos ingredientes</h4>
+                <details class="receita-fotos" id="fotos-ingredientes" hidden>
+                  <summary>Fotos dos ingredientes</summary>
                   <label class="orders-field" id="foto-ingrediente-campo" hidden><span>Ingrediente da foto</span>
                     <select id="foto-ingrediente-selecao"></select></label>
                   <p id="foto-ingrediente-pendente" class="receitas-nota" hidden>As fotos dos ingredientes ficam disponíveis após a atualização do banco.</p>
@@ -169,7 +169,7 @@
                     </form>
                     <p class="receitas-nota" role="status"></p>
                   </div>
-                </section>
+                </details>
                 <details>
                   <summary>Tempos e temperatura</summary>
                   <dl>
