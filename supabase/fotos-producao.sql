@@ -11,12 +11,20 @@ on conflict (id) do update set
 create or replace function dosim_private.pode_acessar_foto_producao(caminho text)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from dosim_private.equipe e where e.usuario = auth.uid())
-    and case when caminho ~ '^(receitas|insumos)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-      case split_part(caminho, '/', 1)
-        when 'receitas' then exists (select 1 from dosim_private.receitas where id = split_part(caminho, '/', 2)::uuid)
-        when 'insumos' then exists (select 1 from dosim_private.insumos where id = split_part(caminho, '/', 2)::uuid)
-      end
-    else false end;
+    and case
+      when caminho ~ '^(receitas|insumos)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+        case split_part(caminho, '/', 1)
+          when 'receitas' then exists (select 1 from dosim_private.receitas where id = split_part(caminho, '/', 2)::uuid)
+          when 'insumos' then exists (select 1 from dosim_private.insumos where id = split_part(caminho, '/', 2)::uuid)
+        end
+      when caminho ~ '^ingredientes/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+        exists (
+          select 1 from dosim_private.receitas r
+          cross join lateral jsonb_array_elements(r.ingredientes) as ingredientes(item)
+          where r.id = split_part(caminho, '/', 2)::uuid and item->>'id' = split_part(caminho, '/', 3)
+        )
+      else false
+    end;
 $$;
 revoke all on function dosim_private.pode_acessar_foto_producao(text) from public, anon;
 grant execute on function dosim_private.pode_acessar_foto_producao(text) to authenticated;

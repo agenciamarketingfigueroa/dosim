@@ -30,11 +30,11 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=9" defer></script>
+    <script src="/js/internal-auth.js?v=10" defer></script>
     <script src="/js/fotos-producao.js?v=1" defer></script>
-    <script src="/js/receitas.js?v=4" defer></script>
+    <script src="/js/receitas.js?v=5" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=4" />
+    <link rel="stylesheet" href="/css/receitas.css?v=5" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -72,6 +72,7 @@
 
               <fieldset>
                 <legend>Ingredientes</legend>
+                <p>Salve a receita para adicionar fotos aos ingredientes.</p>
                 <div id="ingredientes-receita"></div>
                 <button class="order-action" type="button" id="adicionar-ingrediente">Adicionar ingrediente</button>
                 <template id="modelo-ingrediente">
@@ -91,6 +92,8 @@
                   <option value="g"></option><option value="kg"></option>
                   <option value="ml"></option><option value="l"></option>
                   <option value="un"></option><option value="colher de sopa"></option><option value="colher de chá"></option>
+                  <option value="tampa"></option><option value="scoop 3g"></option>
+                  <option value="scoop 5g"></option><option value="scoop 15g"></option>
                 </datalist>
               </fieldset>
 
@@ -100,8 +103,8 @@
               </label>
 
               <fieldset>
-                <legend>Tempos de referência</legend>
-                <p>Use estes tempos como orientação no preparo da receita.</p>
+                <legend>Tempos e temperatura</legend>
+                <p>Use estes valores como orientação no preparo da receita.</p>
                 <div class="receitas-campos">
                   <label class="orders-field"><span>Preparo da massa (min por receita)</span>
                     <input name="prep_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
@@ -109,6 +112,10 @@
                     <input name="shaping_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
                   <label class="orders-field"><span>Embalagem (min por receita)</span>
                     <input name="packaging_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
+                  <label class="orders-field"><span>Pré-aquecimento do forno (min)</span>
+                    <input name="preheat_minutes" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
+                  <label class="orders-field"><span>Temperatura do forno (°C)</span>
+                    <input name="oven_temperature_celsius" type="number" inputmode="numeric" min="1" max="999" step="1" /></label>
                   <label class="orders-field"><span>Forno (min por fornada)</span>
                     <input name="oven_minutes_per_batch" type="number" inputmode="decimal" min="0" max="999999" step="0.01" /></label>
                 </div>
@@ -136,12 +143,29 @@
                 <h3 id="receita-ingredientes-titulo">Ingredientes</h3>
                 <dl id="receita-ingredientes-lista"></dl>
                 <p id="receita-ingredientes-vazio" class="receitas-nota">Ingredientes a informar.</p>
+                <section class="receita-fotos" id="fotos-ingredientes" aria-labelledby="fotos-ingredientes-titulo" hidden>
+                  <h4 id="fotos-ingredientes-titulo">Fotos dos ingredientes</h4>
+                  <label class="orders-field" id="foto-ingrediente-campo" hidden><span>Ingrediente da foto</span>
+                    <select id="foto-ingrediente-selecao"></select></label>
+                  <p id="foto-ingrediente-pendente" class="receitas-nota" hidden>As fotos dos ingredientes ficam disponíveis após a atualização do banco.</p>
+                  <div class="foto-producao" id="foto-ingrediente" hidden>
+                    <img alt="Foto do ingrediente" hidden />
+                    <form>
+                      <label class="orders-field"><span>Foto do ingrediente</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                      <button class="order-action" type="submit">Salvar foto do ingrediente</button>
+                    </form>
+                    <p class="receitas-nota" role="status"></p>
+                  </div>
+                </section>
                 <details>
-                  <summary>Tempos de referência</summary>
+                  <summary>Tempos e temperatura</summary>
                   <dl>
                     <div><dt>Preparo da massa</dt><dd data-tempo-receita="prep_minutes"></dd></div>
                     <div><dt>Abrir, cortar e carimbar</dt><dd data-tempo-receita="shaping_minutes"></dd></div>
                     <div><dt>Embalagem</dt><dd data-tempo-receita="packaging_minutes"></dd></div>
+                    <div><dt>Pré-aquecimento do forno</dt><dd data-tempo-receita="preheat_minutes"></dd></div>
+                    <div><dt>Temperatura do forno</dt><dd id="temperatura-forno-receita"></dd></div>
                     <div><dt>Forno por fornada</dt><dd data-tempo-receita="oven_minutes_per_batch"></dd></div>
                   </dl>
                 </details>
@@ -150,15 +174,6 @@
               <section class="receitas-painel" aria-labelledby="receita-preparo-titulo">
                 <h3 id="receita-preparo-titulo">Modo de preparo</h3>
                 <p id="receita-preparo"></p>
-                <div class="foto-producao" id="foto-receita" hidden>
-                  <img alt="Foto interna da receita" hidden />
-                  <form>
-                    <label class="orders-field"><span>Foto interna da receita</span>
-                      <input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-                    <button class="order-action" type="submit">Salvar foto da receita</button>
-                  </form>
-                  <p class="receitas-nota" role="status"></p>
-                </div>
               </section>
             </div>
           </section>

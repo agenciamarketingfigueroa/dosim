@@ -5,16 +5,22 @@
     cm: { tipo: "comprimento", fator: 1 }, m: { tipo: "comprimento", fator: 100 },
     un: { tipo: "unidade", fator: 1 },
   };
+  const unidadesReceita = {
+    ...unidades,
+    "scoop 3g": { tipo: "massa", fator: 3 },
+    "scoop 5g": { tipo: "massa", fator: 5 },
+    "scoop 15g": { tipo: "massa", fator: 15 },
+  };
   const chave = texto => texto.trim().toLocaleLowerCase("pt-BR");
   const quantidadeValida = quantidade => Number.isFinite(quantidade) && quantidade > 0;
   const custoValido = custo => Number.isFinite(custo) && custo >= 0;
 
-  function custoDoInsumo(item, compra) {
+  function custoDoInsumo(item, compra, unidadesUso = unidades) {
     if (!compra || !quantidadeValida(item.quantidade) || !quantidadeValida(compra.quantidade) || !custoValido(compra.preco)) return null;
     const uso = chave(item.unidade);
     const compraUnidade = chave(compra.unidade);
-    if (!Object.hasOwn(unidades, uso) || !Object.hasOwn(unidades, compraUnidade)) return null;
-    const unidadeUsada = unidades[uso];
+    if (!Object.hasOwn(unidadesUso, uso) || !Object.hasOwn(unidades, compraUnidade)) return null;
+    const unidadeUsada = unidadesUso[uso];
     const unidadeComprada = unidades[compraUnidade];
     if (unidadeUsada.tipo !== unidadeComprada.tipo) return null;
     return compra.preco * (item.quantidade * unidadeUsada.fator) / (compra.quantidade * unidadeComprada.fator);
@@ -35,7 +41,10 @@
     const compras = new Map(insumos.map(insumo => [insumo.id, insumo]));
     const comprasIngredientes = new Map(insumos.filter(insumo => !insumo.categoria || insumo.categoria === "ingrediente")
       .map(insumo => [chave(insumo.nome), insumo]));
-    const itens = ingredientes.map(item => ({ nome: item.nome, custo: custoDoInsumo(item, comprasIngredientes.get(chave(item.nome))) }));
+    const itens = ingredientes.map(item => ({
+      nome: item.nome,
+      custo: custoDoInsumo(item, comprasIngredientes.get(chave(item.nome)), unidadesReceita),
+    }));
     const ingredientesPorReceita = itens.length ? somarCustos(itens.map(item => item.custo)) : null;
     const materiaisPorReceita = Array.isArray(materiais) ? somarCustos(materiais.map(item => {
       const compra = compras.get(item.insumo_id);

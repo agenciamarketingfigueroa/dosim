@@ -13,16 +13,38 @@ create table if not exists dosim_private.receitas (
   modo_preparo text not null default '' check (length(modo_preparo) <= 12000)
 );
 alter table dosim_private.receitas enable row level security;
+alter table dosim_private.receitas
+  add column if not exists preheat_minutes numeric check (preheat_minutes between 0 and 999999 and preheat_minutes = round(preheat_minutes, 2)),
+  add column if not exists oven_temperature_celsius integer check (oven_temperature_celsius between 1 and 999);
 
+-- Adiciona identificadores preservando a versão. O ALTER TABLE acima bloqueia gravações concorrentes até o fim da transação.
+with ingredientes_atualizados as (
+  select r.id, jsonb_agg(
+    case when jsonb_typeof(item) = 'object' and item->>'id' is null
+      then item || jsonb_build_object('id', gen_random_uuid())
+      else item end order by ordem
+  ) as ingredientes
+  from dosim_private.receitas r
+  cross join lateral jsonb_array_elements(r.ingredientes) with ordinality as itens(item, ordem)
+  group by r.id
+  having bool_or(jsonb_typeof(item) = 'object' and item->>'id' is null)
+)
+update dosim_private.receitas r set ingredientes = atualizados.ingredientes
+  from ingredientes_atualizados atualizados where r.id = atualizados.id;
+
+drop function if exists public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text);
 create or replace function public.dosim_receitas(
   receita uuid default null, operacao uuid default null, anterior uuid default null, nome text default null,
   prep_minutes numeric default null, shaping_minutes numeric default null, packaging_minutes numeric default null,
-  oven_minutes_per_batch numeric default null, ingredientes jsonb default '[]', modo_preparo text default ''
+  oven_minutes_per_batch numeric default null, ingredientes jsonb default '[]', modo_preparo text default '',
+  preheat_minutes numeric default null, oven_temperature_celsius integer default null, parametros_forno_informados boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   versao_atual uuid;
   ingredientes_atuais jsonb;
   ingrediente jsonb;
+  ids_informados text[];
+  id_ingrediente text;
   nome_ingrediente text;
   unidade_ingrediente text;
   marca_ingrediente text;
@@ -48,6 +70,8 @@ begin
       if jsonb_array_length(coalesce(ingredientes, '[]')) > 100 then
         raise exception 'A receita pode ter até 100 ingredientes';
       end if;
+      select coalesce(array_agg(value->>'id'), '{}') into ids_informados
+      from jsonb_array_elements(coalesce(ingredientes, '[]')) where value->>'id' is not null;
       for ingrediente in select value from jsonb_array_elements(coalesce(ingredientes, '[]')) loop
         if jsonb_typeof(ingrediente) is distinct from 'object' then
           raise exception 'Ingrediente inválido';
@@ -67,6 +91,29 @@ begin
           raise exception 'Quantidade de ingrediente inválida';
         end if;
 
+        id_ingrediente := ingrediente->>'id';
+        if coalesce(jsonb_typeof(ingrediente->'id'), 'null') not in ('string', 'null')
+           or id_ingrediente !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+          raise exception 'Identificador de ingrediente inválido';
+        end if;
+        if id_ingrediente is null then
+          -- O formulário anterior só identifica a linha pelo nome e pela unidade.
+          select min(atual.item->>'id') into id_ingrediente
+          from jsonb_array_elements(ingredientes_atuais) as atual(item)
+          where atual.item->>'nome' = nome_ingrediente and atual.item->>'unidade' = unidade_ingrediente
+          having count(*) = 1;
+          if id_ingrediente is not null and (id_ingrediente = any(ids_informados) or (
+            select count(*) from jsonb_array_elements(ingredientes) as entrada(item)
+            where trim(entrada.item->>'nome') = nome_ingrediente and trim(entrada.item->>'unidade') = unidade_ingrediente
+          ) <> 1) then
+            id_ingrediente := null;
+          end if;
+        end if;
+        id_ingrediente := coalesce(id_ingrediente, gen_random_uuid()::text);
+        if lista_ingredientes @> jsonb_build_array(jsonb_build_object('id', id_ingrediente)) then
+          raise exception 'Identificador de ingrediente duplicado';
+        end if;
+
         marca_ingrediente := null;
         if ingrediente ? 'marca' then
           if jsonb_typeof(ingrediente->'marca') not in ('string', 'null') then
@@ -77,38 +124,36 @@ begin
             raise exception 'Informe uma marca com até 80 caracteres';
           end if;
         else
-          -- O formulário anterior omitia a marca. Preserve-a quando o ingrediente puder ser identificado sem ambiguidade.
-          select max(atual.item->>'marca') into marca_ingrediente
+          select atual.item->>'marca' into marca_ingrediente
           from jsonb_array_elements(ingredientes_atuais) as atual(item)
-          where atual.item->>'nome' = nome_ingrediente and atual.item->>'unidade' = unidade_ingrediente
-          having count(*) = 1;
-          if marca_ingrediente is not null and (
-            select count(*) from jsonb_array_elements(ingredientes) as entrada(item)
-            where trim(entrada.item->>'nome') = nome_ingrediente and trim(entrada.item->>'unidade') = unidade_ingrediente
-          ) <> 1 then
-            marca_ingrediente := null;
-          end if;
+          where atual.item->>'id' = id_ingrediente;
         end if;
         lista_ingredientes := lista_ingredientes || jsonb_build_array(jsonb_build_object(
-          'nome', nome_ingrediente, 'quantidade', quantidade_ingrediente, 'unidade', unidade_ingrediente
+          'id', id_ingrediente, 'nome', nome_ingrediente, 'quantidade', quantidade_ingrediente, 'unidade', unidade_ingrediente
         ) || jsonb_strip_nulls(jsonb_build_object('marca', marca_ingrediente)));
       end loop;
-      insert into dosim_private.receitas (
+      insert into dosim_private.receitas as r (
         id, nome, versao, prep_minutes, shaping_minutes, packaging_minutes, oven_minutes_per_batch,
-        ingredientes, modo_preparo
-      ) values (receita, trim($4), operacao, $5, $6, $7, $8, lista_ingredientes, coalesce($10, ''))
+        ingredientes, modo_preparo, preheat_minutes, oven_temperature_celsius
+      ) values (
+        receita, trim($4), operacao, $5, $6, $7, $8, lista_ingredientes, coalesce($10, ''),
+        case when parametros_forno_informados then $11 end,
+        case when parametros_forno_informados then $12 end
+      )
       on conflict (id) do update set
         nome = excluded.nome, versao = excluded.versao, prep_minutes = excluded.prep_minutes,
         shaping_minutes = excluded.shaping_minutes, packaging_minutes = excluded.packaging_minutes,
         oven_minutes_per_batch = excluded.oven_minutes_per_batch,
-        ingredientes = excluded.ingredientes, modo_preparo = excluded.modo_preparo;
+        ingredientes = excluded.ingredientes, modo_preparo = excluded.modo_preparo,
+        preheat_minutes = case when parametros_forno_informados then excluded.preheat_minutes else r.preheat_minutes end,
+        oven_temperature_celsius = case when parametros_forno_informados then excluded.oven_temperature_celsius else r.oven_temperature_celsius end;
     end if;
   end if;
   return (select coalesce(jsonb_agg(to_jsonb(r) order by r.nome, r.id), '[]') from dosim_private.receitas r);
 end;
 $$;
 
-revoke all on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text) from public,anon;
-grant execute on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text) to authenticated;
+revoke all on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean) from public,anon;
+grant execute on function public.dosim_receitas(uuid,uuid,uuid,text,numeric,numeric,numeric,numeric,jsonb,text,numeric,integer,boolean) to authenticated;
 notify pgrst, 'reload schema';
 commit;

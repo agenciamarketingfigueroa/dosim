@@ -173,7 +173,7 @@ O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions
 
 ## Receitas, Diário de produção e Custos de produção
 
-Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre os ingredientes com suas marcas opcionais, quantidades e unidades, além do modo de preparo e dos tempos de referência. Em `/diario-de-producao/`, registre as medições do lote e vincule uma receita para acompanhar suas médias. Os vínculos e tempos podem ser acrescentados em lotes antigos. O forno começa em 32 minutos por fornada nos novos cadastros e o valor pode ser editado ou apagado.
+Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre os ingredientes com suas marcas opcionais, quantidades e unidades, além do modo de preparo e dos tempos de referência. A receita pode incluir o tempo de pré-aquecimento e a temperatura do forno. Em `/diario-de-producao/`, registre as medições do lote e vincule uma receita para acompanhar suas médias. Os vínculos e tempos podem ser acrescentados em lotes antigos. O forno começa em 32 minutos por fornada nos novos cadastros e o valor pode ser editado ou apagado.
 
 O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes vinculados e concluídos que têm as três etapas informadas. Divida essa soma pelo total de massas equivalentes ou pelo total de biscoitos vendáveis desses mesmos lotes. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
@@ -182,6 +182,8 @@ Em `/custos-de-producao/`, cadastre os insumos com o preço e a quantidade de co
 O perfil do forno parte de 32 minutos e R$ 132 pelo botijão. Para calcular o custo de gás, informe a capacidade em kg e o consumo do forno em g/h. Registre a parcela de fornada por receita quando o forno for compartilhado. O custo direto por biscoito divide ingredientes, gás e materiais pelo rendimento vendável dos lotes comparáveis vinculados à receita e soma a embalagem por unidade. A equipe pode sinalizar quando gás, materiais ou embalagem não se aplicam. Mão de obra fica fora do cálculo.
 
 Guarde cadastros internos no projeto autenticado do Supabase. Use armazenamento privado para fotos internas e mantenha os dados de custo fora do material enviado a clientes.
+
+Depois de salvar a receita, use **Fotos dos ingredientes** para selecionar um ingrediente e anexar sua foto. Em **Unidade**, o caderninho também aceita tampa e scoops de 3 g, 5 g e 15 g. O custo dos scoops usa o peso indicado. A medida em tampas precisa de equivalência conhecida para ser convertida.
 
 No SQL Editor do Supabase, aplique `supabase/painel.sql` se for uma instalação nova. Aplique `supabase/receitas.sql`, `supabase/producao.sql`, `supabase/custos-producao.sql` e `supabase/fotos-producao.sql`, nessa ordem, antes de publicar as páginas no GitHub Pages. Os scripts preservam os lotes existentes e mantêm os novos dados disponíveis apenas à conta autorizada da equipe.
 

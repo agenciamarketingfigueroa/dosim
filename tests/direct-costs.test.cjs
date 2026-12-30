@@ -44,6 +44,23 @@ test("requires cylinder capacity and measured consumption before costing gas", (
   assert.equal(custoFornada({ tempo_minutos: 32, preco_botijao: 132 }), null);
 });
 
+test("converts recipe scoops by their explicitly marked weight", () => {
+  for (const [unidade, custo] of [["scoop 3g", 0.072], ["scoop 5g", 0.12], ["scoop 15g", 0.36]]) {
+    const ingredientes = [{ ...receita[0], quantidade: 2, unidade }];
+    assert.equal(calcular(ingredientes, compras, consumo, forno, 20).ingredientesPorReceita, custo);
+  }
+});
+
+test("keeps caps and incompatible scoop purchases pending", () => {
+  const porTampa = [{ ...receita[0], quantidade: 2, unidade: "tampa" }];
+  assert.equal(calcular(porTampa, compras, consumo, forno, 20).ingredientesPorReceita, null);
+  const porScoop = [{ ...receita[0], quantidade: 2, unidade: "scoop 3g" }];
+  for (const unidade of ["ml", "un", "scoop 3g"]) {
+    const compraIncompativel = [{ ...compras[0], unidade }, ...compras.slice(1)];
+    assert.equal(calcular(porScoop, compraIncompativel, consumo, forno, 20).ingredientesPorReceita, null);
+  }
+});
+
 test("leaves missing prices, unknown amounts, missing associations and incompatible units pending", () => {
   for (const unidade of ["ml", "colher de sopa"]) {
     assert.equal(calcular([{ ...receita[0], unidade }], compras, consumo, forno, 20).porBiscoito, null);

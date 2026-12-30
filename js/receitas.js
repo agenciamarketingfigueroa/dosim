@@ -14,14 +14,19 @@ document.addEventListener("DOMContentLoaded", () => {
   const status = document.querySelector("#receitas-status");
   const recarregar = document.querySelector("#recarregar-receitas");
   const tempos = [...document.querySelectorAll("[data-tempo-receita]")];
-  const camposTempo = tempos.map(item => item.dataset.tempoReceita);
+  const camposForno = ["preheat_minutes", "oven_temperature_celsius"];
+  const camposTempo = tempos.map(item => item.dataset.tempoReceita).filter(campo => !camposForno.includes(campo));
   const ingredientes = document.querySelector("#ingredientes-receita");
   const modeloIngrediente = document.querySelector("#modelo-ingrediente");
   const adicionarIngrediente = document.querySelector("#adicionar-ingrediente");
-  const selecionarFoto = globalThis.DoSimFotosProducao.configurar(document.querySelector("#foto-receita"), "receitas");
+  const fotosIngredientes = document.querySelector("#fotos-ingredientes");
+  const painelFoto = document.querySelector("#foto-ingrediente");
+  const ingredienteDaFoto = document.querySelector("#foto-ingrediente-selecao");
+  const selecionarFoto = globalThis.DoSimFotosProducao.configurar(painelFoto, "ingredientes");
   const quantidades = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
   const minutos = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2, style: "unit", unit: "minute" });
   const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
+  const valorNumerico = campo => form.elements[campo].value === "" ? null : form.elements[campo].valueAsNumber;
   const receitaAtual = () => receitas.find(receita => receita.id === selecao.value);
 
   let receitas = [];
@@ -30,10 +35,31 @@ document.addEventListener("DOMContentLoaded", () => {
   let ocupado = false;
   let receitaSelecionada = new URLSearchParams(location.search).get("receita");
 
+  function atualizarFoto() {
+    const receita = receitaAtual();
+    const ingrediente = receita?.ingredientes.find(item => item.id === ingredienteDaFoto.value);
+    if (ingrediente) painelFoto.querySelector("img").alt = `Foto de ${ingrediente.nome}`;
+    selecionarFoto(ingrediente ? `${receita.id}/${ingrediente.id}` : undefined);
+  }
+
+  function renderizarFotos(receita) {
+    const itens = receita?.ingredientes ?? [];
+    const disponiveis = itens.filter(item => item.id);
+    const anterior = ingredienteDaFoto.value;
+    fotosIngredientes.hidden = !itens.length;
+    document.querySelector("#foto-ingrediente-campo").hidden = !disponiveis.length;
+    document.querySelector("#foto-ingrediente-pendente").hidden = Boolean(disponiveis.length);
+    ingredienteDaFoto.replaceChildren(...disponiveis.map(item => new Option(
+      [item.nome, item.marca].filter(Boolean).join(" · "), item.id
+    )));
+    if (disponiveis.some(item => item.id === anterior)) ingredienteDaFoto.value = anterior;
+    atualizarFoto();
+  }
+
   function renderizarCaderno() {
     const receita = receitaAtual();
     detalhes.hidden = !receita;
-    selecionarFoto(receita?.id);
+    renderizarFotos(receita);
     if (!receita) return;
     receitaSelecionada = receita.id;
     texto("receita-titulo", receita.nome);
@@ -63,10 +89,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const tempo = receita[item.dataset.tempoReceita];
       item.textContent = tempo == null ? "Não informado" : minutos.format(tempo);
     });
+    const temperatura = receita.oven_temperature_celsius;
+    texto("temperatura-forno-receita", temperatura == null ? "Não informada" : `${quantidades.format(temperatura)} °C`);
   }
 
   function incluirIngrediente(dados = {}, focar = false) {
     const linha = modeloIngrediente.content.firstElementChild.cloneNode(true);
+    linha.dataset.ingredienteId = dados.id ?? crypto.randomUUID();
     for (const campo of linha.querySelectorAll("[data-ingrediente]")) {
       campo.value = dados[campo.dataset.ingrediente] ?? "";
     }
@@ -90,19 +119,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function abrirFormulario(receita) {
     if (ocupado) return;
-    edicao = { id: receita?.id ?? crypto.randomUUID(), versao: receita?.versao ?? null };
+    edicao = {
+      id: receita?.id ?? crypto.randomUUID(),
+      versao: receita?.versao ?? null,
+      fornoInformado: camposForno.some(campo => receita?.[campo] != null),
+    };
     tentativa = null;
     form.reset();
     form.elements.nome.setCustomValidity("");
     form.elements.nome.value = receita?.nome ?? "";
     form.elements.modo_preparo.value = receita?.modo_preparo ?? "";
-    for (const campo of camposTempo) form.elements[campo].value = receita?.[campo] ?? "";
+    for (const campo of [...camposTempo, ...camposForno]) form.elements[campo].value = receita?.[campo] ?? "";
     ingredientes.replaceChildren();
     adicionarIngrediente.disabled = false;
     for (const ingrediente of receita?.ingredientes ?? []) incluirIngrediente(ingrediente);
     if (!receita) form.elements.oven_minutes_per_batch.value = 32;
     texto("receita-edicao-titulo", receita ? "Editar receita" : "Nova receita");
     painel.hidden = false;
+    fotosIngredientes.hidden = true;
     document.querySelector("#receitas-vazio").hidden = true;
     nova.disabled = editar.disabled = selecao.disabled = true;
     form.elements.nome.focus();
@@ -136,6 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   selecao.onchange = renderizarCaderno;
+  ingredienteDaFoto.onchange = atualizarFoto;
   nova.onclick = () => abrirFormulario(null);
   editar.onclick = () => abrirFormulario(receitaAtual());
   recarregar.onclick = carregar;
@@ -153,7 +188,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const itens = [];
     for (const linha of ingredientes.children) {
-      const item = {};
+      const item = { id: linha.dataset.ingredienteId };
       for (const campo of linha.querySelectorAll("[data-ingrediente]")) {
         if (campo.type === "number") {
           item[campo.dataset.ingrediente] = campo.value === "" ? null : campo.valueAsNumber;
@@ -174,9 +209,11 @@ document.addEventListener("DOMContentLoaded", () => {
       receita: edicao.id, anterior: edicao.versao, nome,
       ingredientes: itens, modo_preparo: form.elements.modo_preparo.value.trim(),
     };
-    for (const campo of camposTempo) {
-      const input = form.elements[campo];
-      valores[campo] = input.value === "" ? null : input.valueAsNumber;
+    for (const campo of camposTempo) valores[campo] = valorNumerico(campo);
+    const forno = Object.fromEntries(camposForno.map(campo => [campo, valorNumerico(campo)]));
+    const informarForno = edicao.fornoInformado || Object.values(forno).some(valor => valor != null);
+    if (informarForno) {
+      Object.assign(valores, forno, { parametros_forno_informados: true });
     }
     const assinatura = JSON.stringify(valores);
     if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
@@ -194,7 +231,9 @@ document.addEventListener("DOMContentLoaded", () => {
       fecharFormulario();
       status.textContent = "Receita salva.";
     } catch (erro) {
-      status.textContent = erro.message;
+      status.textContent = erro.status === 404 && informarForno
+        ? "O banco ainda precisa da atualização para salvar os parâmetros do forno. Os dados continuam no formulário."
+        : erro.message;
       if (erro.status === 409) recarregar.hidden = false;
     } finally {
       ocupado = form.inert = recarregar.disabled = false;
