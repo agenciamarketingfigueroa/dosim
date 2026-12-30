@@ -1,7 +1,8 @@
 (() => {
   const STORAGE_KEY = "dosim_orders_v1";
   const { formatMoney, formatInputMoney, parseMoney, PAYMENT_METHODS } = DoSimValores;
-  const PACKAGING = ["Individual", "3x Sim", "Outro formato"];
+  const { isValidTime, compare: compareDelivery } = DoSimOrderSchedule;
+  const PACKAGING = ["Individual", "3x Sim", "Sem Embalagem", "Outro formato"];
   const FLAVORS = [
     "Tradicional",
     "Chocolate",
@@ -59,6 +60,8 @@
     custom.onchange = updateMold;
     moldSelect.onchange = updateMold;
     const deliveryDateInput = document.querySelector("[data-orders-delivery-date]");
+    const deliveryTimeInput = document.querySelector("[data-orders-delivery-time]");
+    const clearDeliveryTimeButton = document.querySelector("[data-orders-clear-delivery-time]");
     const occasionInput = document.querySelector("[data-orders-occasion]");
     const amountInput = document.querySelector("[data-orders-amount]");
     const packaging = document.querySelector("[data-orders-packaging]");
@@ -88,6 +91,8 @@
       !(orderForm instanceof HTMLFormElement) ||
       !(customerInput instanceof HTMLInputElement) ||
       !(deliveryDateInput instanceof HTMLInputElement) ||
+      !(deliveryTimeInput instanceof HTMLInputElement) ||
+      !(clearDeliveryTimeButton instanceof HTMLButtonElement) ||
       !(flavorsContainer instanceof HTMLElement) ||
       !(list instanceof HTMLElement)
     ) {
@@ -116,6 +121,9 @@
         new Date(year, month - 1, day)
       );
     };
+
+    const formatDelivery = ({ deliveryDate, deliveryTime }) =>
+      formatDate(deliveryDate) + (deliveryTime ? ` às ${deliveryTime}` : "");
 
     const escapeHtml = (value) =>
       String(value)
@@ -186,10 +194,20 @@
     packaging.addEventListener("change", updatePackaging);
     details.addEventListener("input", () => details.setCustomValidity(""));
 
+    const updateDeliveryTime = () => { clearDeliveryTimeButton.hidden = !deliveryTimeInput.value; };
+    deliveryTimeInput.addEventListener("input", updateDeliveryTime);
+    deliveryTimeInput.addEventListener("change", updateDeliveryTime);
+    clearDeliveryTimeButton.addEventListener("click", () => {
+      deliveryTimeInput.value = "";
+      updateDeliveryTime();
+      deliveryTimeInput.focus();
+    });
+
     const resetForm = () => {
       editingId = null;
       editingOrder = null;
       orderForm.reset();
+      updateDeliveryTime();
       selectClient();
       amountInput.readOnly = false;
       updatePackaging();
@@ -214,21 +232,19 @@
         .filter((order) => filter === "all" || (filter === "completed" ? order.completed : !order.completed))
         .sort((left, right) => {
           if (filter === "all" && left.completed !== right.completed) return left.completed ? 1 : -1;
-          return left.deliveryDate.localeCompare(right.deliveryDate) || left.number - right.number;
+          return compareDelivery(left, right);
         });
     };
 
     const renderStats = () => {
       const today = getLocalDateKey();
       const openOrders = state.orders.filter((order) => !order.completed);
-      const nextOrder = [...openOrders].sort(
-        (left, right) => left.deliveryDate.localeCompare(right.deliveryDate) || left.number - right.number
-      )[0];
+      const nextOrder = openOrders.sort(compareDelivery)[0];
       if (openCount instanceof HTMLElement) openCount.textContent = String(openOrders.length);
       if (todayCount instanceof HTMLElement) {
         todayCount.textContent = String(openOrders.filter((order) => order.deliveryDate === today).length);
       }
-      if (nextDate instanceof HTMLElement) nextDate.textContent = nextOrder ? formatDate(nextOrder.deliveryDate) : "—";
+      if (nextDate instanceof HTMLElement) nextDate.textContent = nextOrder ? formatDelivery(nextOrder) : "—";
     };
 
     const renderOrders = () => {
@@ -237,11 +253,12 @@
       list.innerHTML = orders
         .map((order) => {
           const total = order.items.reduce((sum, item) => sum + item.quantity, 0);
+          const delivery = order.deliveryTime ? `${order.deliveryDate}T${order.deliveryTime}` : order.deliveryDate;
           return `
             <article class="order-card ${order.completed ? "is-completed" : ""}" data-order-id="${escapeHtml(order.id)}">
               <div class="order-card-head">
                 <span class="order-card-number">${formatOrderNumber(order.number)}</span>
-                <time class="order-card-date" datetime="${escapeHtml(order.deliveryDate)}">${escapeHtml(formatDate(order.deliveryDate))}</time>
+                <time class="order-card-date" datetime="${escapeHtml(delivery)}">${escapeHtml(formatDelivery(order))}</time>
               </div>
               <h3>${escapeHtml(order.customer)}</h3>
               ${order.occasion ? `<p>Ocasião ou tema · ${escapeHtml(order.occasion)}</p>` : ""}
@@ -284,6 +301,8 @@
       details.value = order.packagingDetails || "";
       updatePackaging();
       deliveryDateInput.value = order.deliveryDate;
+      deliveryTimeInput.value = order.deliveryTime ?? "";
+      updateDeliveryTime();
       occasionInput.value = order.occasion || "";
       FLAVORS.forEach((flavor, index) => {
         const checkbox = flavorsContainer.querySelector(`[data-flavor-check="${index}"]`);
@@ -313,6 +332,7 @@
       }
       const customer = customerInput.value.trim();
       const deliveryDate = deliveryDateInput.value;
+      const deliveryTime = deliveryTimeInput.value;
       const items = collectItems();
       if (!PACKAGING.includes(packaging.value)) {
         packaging.reportValidity();
@@ -329,6 +349,11 @@
         }
         return;
       }
+      if (deliveryTime && !isValidTime(deliveryTime)) {
+        formError.textContent = "Informe um horário de entrega válido.";
+        deliveryTimeInput.focus();
+        return;
+      }
 
       const molde = moldSelect.value || moldName.value.trim();
       if (custom.checked && !molde) {
@@ -341,6 +366,8 @@
         ...(editingOrder || { id: crypto.randomUUID(), number: state.lastNumber + 1, completed: false, createdAt: now }),
         customer, deliveryDate, items, amountCents, packaging: packaging.value, updatedAt: now,
       };
+      if (deliveryTime) order.deliveryTime = deliveryTime;
+      else delete order.deliveryTime;
       order.clientId = clientSelect.value || crypto.randomUUID();
       const occasion = occasionInput.value.trim();
       if (occasion) order.occasion = occasion;
@@ -536,6 +563,7 @@
       }
       if (order.packaging !== undefined && !PACKAGING.includes(order.packaging)) throw new Error("Embalagem inválida");
       if (order.occasion !== undefined && (typeof order.occasion !== "string" || order.occasion.length > 120)) throw new Error("Ocasião ou tema inválido");
+      if (order.deliveryTime != null && order.deliveryTime !== "" && !isValidTime(order.deliveryTime)) throw new Error("Horário de entrega inválido");
       if (order.packagingDetails !== undefined && (typeof order.packagingDetails !== "string" || order.packagingDetails.length > 100)) throw new Error("Descrição de embalagem inválida");
       const items = order.items.map((item) => {
         if (!item || typeof item.flavor !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1) {
@@ -558,6 +586,7 @@
         ...(order.packaging !== undefined ? { packaging: order.packaging } : {}),
         ...(order.packagingDetails !== undefined ? { packagingDetails: order.packagingDetails } : {}),
         deliveryDate: order.deliveryDate,
+        ...(isValidTime(order.deliveryTime) ? { deliveryTime: order.deliveryTime } : {}),
         items,
         completed: order.completed === true,
         createdAt: typeof order.createdAt === "string" ? order.createdAt : "",

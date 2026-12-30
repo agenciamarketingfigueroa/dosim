@@ -65,7 +65,7 @@
       unitCount += units;
       upcoming.push({ ...order, overdue, items, units });
     }
-    upcoming.sort((left, right) => left.deliveryDate.localeCompare(right.deliveryDate) || left.number - right.number);
+    upcoming.sort(globalThis.DoSimOrderSchedule.compare);
 
     const lotsByFlavor = new Map();
     for (const lot of lots ?? []) {

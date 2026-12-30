@@ -151,7 +151,7 @@ Em `/orcamentos/`, o piso por biscoito é R$ 1,50 para embalagem coletiva, R$ 3,
 
 ## Controle de pedidos
 
-A página `/pedidos` permite cadastrar manualmente nome do cliente, data de entrega, sabores, quantidades e embalagem. As opções são Individual, 3x Sim e Outro formato, com descrição livre. Pedidos antigos exibem “A definir” até a próxima edição. Os pedidos recebem numeração sequencial automática e podem ser editados, concluídos, reabertos ou excluídos.
+A página `/pedidos` permite cadastrar manualmente nome do cliente, data e horário opcional de entrega, sabores, quantidades e embalagem. Em cada dia, os pedidos com horário informado aparecem primeiro, em ordem de entrega, no controle e no Modo TV. As opções são Individual, 3x Sim, Sem Embalagem e Outro formato, que exige uma descrição. Pedidos antigos exibem “A definir” para embalagem até a próxima edição. Os pedidos recebem numeração sequencial automática e podem ser editados, concluídos, reabertos ou excluídos.
 
 A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter conectado neste aparelho** permite reabrir o navegador sem digitar a senha. **Sair** encerra a sessão deste aparelho.
 

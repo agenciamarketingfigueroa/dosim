@@ -41,6 +41,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const date = element("div", "tv-order-date");
     const delivery = element("time", "", day.format(new Date(`${order.deliveryDate}T00:00:00Z`)));
     delivery.dateTime = order.deliveryDate;
+    if (globalThis.DoSimOrderSchedule.isValidTime(order.deliveryTime)) {
+      delivery.dateTime = `${order.deliveryDate}T${order.deliveryTime}`;
+      delivery.append(element("br"), order.deliveryTime);
+    }
     date.append(delivery);
     if (order.overdue || order.deliveryDate === today) {
       card.dataset.state = order.overdue ? "atrasado" : "hoje";

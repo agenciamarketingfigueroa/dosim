@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 require("../js/production-metrics.js");
+require("../js/order-schedule.js");
 require("../js/pedidos-tv-model.js");
 const { businessDay, plan } = globalThis.DoSimPedidosTvModel;
 
@@ -32,6 +33,19 @@ test("uses the São Paulo calendar around midnight and allows a different inclus
   assert.equal(businessDay(new Date("2026-12-29T02:55:00Z")), "2026-12-28");
   assert.equal(businessDay(new Date("2026-12-29T03:05:00Z")), today);
   assert.equal(plan([], [], { today, days: 14 }).until, "2027-01-11");
+});
+
+test("sorts orders by time within each day and keeps missing or invalid times last", () => {
+  const items = [item("Canela", 2)];
+  const { orders } = plan([
+    order(7, today, items, { deliveryTime: "16:30" }),
+    order(4, today, items, { deliveryTime: "00:00" }),
+    order(3, today, items),
+    order(2, today, items, { deliveryTime: "16:30" }),
+    order(1, today, items, { deliveryTime: "24:00" }),
+    order(8, "2026-12-28", items),
+  ], [], { today });
+  assert.deepEqual(orders.map(order => order.number), [8, 4, 2, 7, 1, 3]);
 });
 
 test("all open orders includes far-future deliveries and excludes invalid calendar dates", () => {

@@ -27,14 +27,15 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=5" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=5" defer></script>
     <script src="/js/valores.js" defer></script>
     <script src="/js/painel-dados.js?v=4" defer></script>
     <script src="/js/lembretes.js?v=3" defer></script>
-    <script src="/js/pedidos.js?v=20261211-1" defer></script>
+    <script src="/js/order-schedule.js?v=1" defer></script>
+    <script src="/js/pedidos.js?v=20261230-1" defer></script>
       <link rel="stylesheet" href="/css/cute.css?v=20261029" />
   </head>
   <body class="orders-page">
@@ -119,6 +120,11 @@
                     <span>Data de entrega</span>
                     <input type="date" required data-orders-delivery-date />
                   </label>
+                  <div class="orders-field">
+                    <label for="orders-delivery-time">Horário de entrega (opcional)</label>
+                    <input id="orders-delivery-time" type="time" step="60" data-orders-delivery-time />
+                    <button class="order-action orders-time-clear" type="button" data-orders-clear-delivery-time hidden>Limpar horário</button>
+                  </div>
                   <label class="orders-field">
                     <span>Ocasião ou tema (opcional)</span>
                     <input type="text" maxlength="120" placeholder="Ex.: aniversário da Sofia" data-orders-occasion />
@@ -129,6 +135,7 @@
                       <option value="">Selecione a embalagem</option>
                       <option>Individual</option>
                       <option>3x Sim</option>
+                      <option>Sem Embalagem</option>
                       <option>Outro formato</option>
                     </select>
                   </label>
