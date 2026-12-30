@@ -45,6 +45,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const nome = document.createElement("dt");
       const quantidade = document.createElement("dd");
       nome.textContent = ingrediente.nome;
+      if (ingrediente.marca) {
+        const marca = document.createElement("small");
+        marca.className = "receita-ingrediente-marca";
+        marca.textContent = ingrediente.marca;
+        nome.append(marca);
+      }
       quantidade.textContent = ingrediente.quantidade == null
         ? "Quantidade a informar"
         : quantidades.format(ingrediente.quantidade) + " " + ingrediente.unidade;
@@ -153,12 +159,12 @@ document.addEventListener("DOMContentLoaded", () => {
           item[campo.dataset.ingrediente] = campo.value === "" ? null : campo.valueAsNumber;
         } else {
           const valor = campo.value.trim();
-          if (!valor) {
+          if (!valor && campo.required) {
             campo.setCustomValidity("Preencha este campo do ingrediente.");
             campo.reportValidity();
             return;
           }
-          item[campo.dataset.ingrediente] = valor;
+          item[campo.dataset.ingrediente] = valor || null;
         }
       }
       itens.push(item);
@@ -179,6 +185,12 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       receitas = await auth.receitas({ ...valores, operacao: tentativa.operacao });
       receitaSelecionada = edicao.id;
+      const confirmada = receitas.find(receita => receita.id === edicao.id);
+      if (confirmada && itens.some((item, indice) => (item.marca ?? null) !== (confirmada.ingredientes[indice]?.marca ?? null))) {
+        edicao.versao = confirmada.versao;
+        status.textContent = "O banco ainda precisa da atualização para salvar as marcas. Elas continuam no formulário.";
+        return;
+      }
       fecharFormulario();
       status.textContent = "Receita salva.";
     } catch (erro) {

@@ -21,7 +21,11 @@ create or replace function public.dosim_receitas(
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   versao_atual uuid;
+  ingredientes_atuais jsonb;
   ingrediente jsonb;
+  nome_ingrediente text;
+  unidade_ingrediente text;
+  marca_ingrediente text;
   quantidade_ingrediente numeric;
   lista_ingredientes jsonb := '[]';
 begin
@@ -31,7 +35,8 @@ begin
   if receita is not null then
     if operacao is null then raise exception 'Operação de gravação ausente'; end if;
     perform pg_advisory_xact_lock(hashtextextended('dosim-receita:' || receita::text, 0));
-    select r.versao into versao_atual from dosim_private.receitas r where r.id = receita;
+    select r.versao, r.ingredientes into versao_atual, ingredientes_atuais
+      from dosim_private.receitas r where r.id = receita;
     if versao_atual is distinct from operacao then
       if versao_atual is distinct from anterior then
         raise sqlstate 'PT409' using message = 'A receita mudou em outro aparelho';
@@ -47,10 +52,12 @@ begin
         if jsonb_typeof(ingrediente) is distinct from 'object' then
           raise exception 'Ingrediente inválido';
         end if;
+        nome_ingrediente := trim(ingrediente->>'nome');
+        unidade_ingrediente := trim(ingrediente->>'unidade');
         if jsonb_typeof(ingrediente->'nome') is distinct from 'string'
-           or length(trim(ingrediente->>'nome')) not between 1 and 80
+           or length(nome_ingrediente) not between 1 and 80
            or jsonb_typeof(ingrediente->'unidade') is distinct from 'string'
-           or length(trim(ingrediente->>'unidade')) not between 1 and 32
+           or length(unidade_ingrediente) not between 1 and 32
            or coalesce(jsonb_typeof(ingrediente->'quantidade'), 'null') not in ('null', 'number') then
           raise exception 'Informe nome, unidade e, quando conhecida, quantidade válida para cada ingrediente';
         end if;
@@ -59,9 +66,32 @@ begin
            or quantidade_ingrediente <> round(quantidade_ingrediente, 4) then
           raise exception 'Quantidade de ingrediente inválida';
         end if;
+
+        marca_ingrediente := null;
+        if ingrediente ? 'marca' then
+          if jsonb_typeof(ingrediente->'marca') not in ('string', 'null') then
+            raise exception 'Marca de ingrediente inválida';
+          end if;
+          marca_ingrediente := nullif(regexp_replace(ingrediente->>'marca', '^[[:space:]]+|[[:space:]]+$', '', 'g'), '');
+          if length(marca_ingrediente) > 80 then
+            raise exception 'Informe uma marca com até 80 caracteres';
+          end if;
+        else
+          -- O formulário anterior omitia a marca. Preserve-a quando o ingrediente puder ser identificado sem ambiguidade.
+          select max(atual.item->>'marca') into marca_ingrediente
+          from jsonb_array_elements(ingredientes_atuais) as atual(item)
+          where atual.item->>'nome' = nome_ingrediente and atual.item->>'unidade' = unidade_ingrediente
+          having count(*) = 1;
+          if marca_ingrediente is not null and (
+            select count(*) from jsonb_array_elements(ingredientes) as entrada(item)
+            where trim(entrada.item->>'nome') = nome_ingrediente and trim(entrada.item->>'unidade') = unidade_ingrediente
+          ) <> 1 then
+            marca_ingrediente := null;
+          end if;
+        end if;
         lista_ingredientes := lista_ingredientes || jsonb_build_array(jsonb_build_object(
-          'nome', trim(ingrediente->>'nome'), 'quantidade', quantidade_ingrediente, 'unidade', trim(ingrediente->>'unidade')
-        ));
+          'nome', nome_ingrediente, 'quantidade', quantidade_ingrediente, 'unidade', unidade_ingrediente
+        ) || jsonb_strip_nulls(jsonb_build_object('marca', marca_ingrediente)));
       end loop;
       insert into dosim_private.receitas (
         id, nome, versao, prep_minutes, shaping_minutes, packaging_minutes, oven_minutes_per_batch,

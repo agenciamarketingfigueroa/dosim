@@ -173,7 +173,7 @@ O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions
 
 ## Receitas, Diário de produção e Custos de produção
 
-Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre os ingredientes, as quantidades, as unidades, o modo de preparo e os tempos de referência. Em `/diario-de-producao/`, registre as medições do lote e vincule uma receita para acompanhar suas médias. Os vínculos e tempos podem ser acrescentados em lotes antigos. O forno começa em 32 minutos por fornada nos novos cadastros e o valor pode ser editado ou apagado.
+Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre os ingredientes com suas marcas opcionais, quantidades e unidades, além do modo de preparo e dos tempos de referência. Em `/diario-de-producao/`, registre as medições do lote e vincule uma receita para acompanhar suas médias. Os vínculos e tempos podem ser acrescentados em lotes antigos. O forno começa em 32 minutos por fornada nos novos cadastros e o valor pode ser editado ou apagado.
 
 O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes vinculados e concluídos que têm as três etapas informadas. Divida essa soma pelo total de massas equivalentes ou pelo total de biscoitos vendáveis desses mesmos lotes. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
