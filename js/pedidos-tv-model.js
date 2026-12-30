@@ -1,0 +1,94 @@
+(() => {
+  const calendar = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  const flavorAliases = new Map([
+    ["capuccino", "cappuccino"],
+    ["ovo maltine", "ovomaltine"],
+    ["queijo congelado", "queijo para assar"],
+    ["queijo (faca voce mesmo)", "queijo para assar"],
+    ["queijo para assar (congelado)", "queijo para assar"],
+    ["queijo para assar · congelado", "queijo para assar"],
+  ]);
+  const flavorLabels = new Map([
+    ["cappuccino", "Cappuccino"],
+    ["ovomaltine", "Ovomaltine"],
+    ["queijo para assar", "Queijo para Assar"],
+  ]);
+
+  function businessDay(now = new Date()) {
+    return calendar.format(now);
+  }
+
+  function lastDay(today, days) {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days - 1);
+    return date.toISOString().slice(0, 10);
+  }
+
+  function isCalendarDay(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+
+  function flavorKey(value) {
+    const key = value.normalize("NFD").replace(/\p{Diacritic}/gu, "")
+      .toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
+    return flavorAliases.get(key) ?? key;
+  }
+
+  function plan(orders, lots, { today = businessDay(), days = 7 } = {}) {
+    const until = days === 0 ? null : lastDay(today, days);
+    const upcoming = [];
+    const demandByFlavor = new Map();
+    let overdueCount = 0;
+    let unitCount = 0;
+
+    for (const order of orders) {
+      if (order?.completed === true || !isCalendarDay(order?.deliveryDate)) continue;
+      if (until && order.deliveryDate > until) continue;
+      const overdue = order.deliveryDate < today;
+      if (overdue) overdueCount += 1;
+      const items = [];
+      let units = 0;
+      for (const item of Array.isArray(order.items) ? order.items : []) {
+        if (!Number.isSafeInteger(item?.quantity) || item.quantity <= 0) continue;
+        const registeredFlavor = typeof item.flavor === "string" ? item.flavor.trim() : "";
+        const key = flavorKey(registeredFlavor);
+        const flavor = flavorLabels.get(key) ?? (registeredFlavor || "Sabor a informar");
+        items.push({ flavor, quantity: item.quantity });
+        units += item.quantity;
+        if (!demandByFlavor.has(key)) demandByFlavor.set(key, { flavor, units: 0 });
+        demandByFlavor.get(key).units += item.quantity;
+      }
+      unitCount += units;
+      upcoming.push({ ...order, overdue, items, units });
+    }
+    upcoming.sort((left, right) => left.deliveryDate.localeCompare(right.deliveryDate) || left.number - right.number);
+
+    const lotsByFlavor = new Map();
+    for (const lot of lots ?? []) {
+      if (typeof lot?.sabor !== "string") continue;
+      const key = flavorKey(lot.sabor);
+      if (!key || !demandByFlavor.has(key)) continue;
+      if (!lotsByFlavor.has(key)) lotsByFlavor.set(key, []);
+      lotsByFlavor.get(key).push(lot);
+    }
+
+    const demand = Array.from(demandByFlavor, ([key, row]) => {
+      const { sellableCount, recipeCount, productionCount } = globalThis.DoSimProductionMetrics.summarize(lotsByFlavor.get(key) ?? []);
+      // O Diário grava a quantidade de massas com duas casas decimais.
+      const doughHundredths = Math.round(recipeCount * 100);
+      const yieldPerDough = sellableCount > 0 ? (sellableCount * 100) / doughHundredths : null;
+      const dough = yieldPerDough == null ? null : (row.units * doughHundredths) / sellableCount / 100;
+      const suggestedDough = dough == null ? null : Math.ceil(dough);
+      return { ...row, lotsCount: productionCount, yieldPerDough, dough, suggestedDough };
+    });
+    demand.sort((left, right) => right.units - left.units || left.flavor.localeCompare(right.flavor, "pt-BR"));
+
+    return { orders: upcoming, demand, today, until, overdueCount, unitCount };
+  }
+
+  globalThis.DoSimPedidosTvModel = Object.freeze({ businessDay, plan });
+})();

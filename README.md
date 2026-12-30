@@ -154,6 +154,12 @@ A equipe entra em `/area-interna` com a conta compartilhada da DoSim. **Manter c
 
 Cada pedido com **Valor cobrado** aparece no histórico do caixa. Enquanto estiver a receber, a data de referência é a entrega. No caixa, use **Confirmar pagamento** e informe a data e a forma de pagamento. **Desfazer recebimento** devolve o valor para A receber. O mesmo lançamento passa a contar nas vendas e no saldo pela data do recebimento. Os itens, a embalagem e a data de entrega acompanham o lançamento. **Ver no caixa** e **Abrir pedido** ligam as duas telas. Alterações e exclusões do pedido atualizam o lançamento na mesma transação. Pedidos anteriores ganham esse vínculo ao receberem um valor.
 
+### Modo TV
+
+Em **Controle de pedidos**, abra **Modo TV** para acompanhar as entregas e as massas por sabor. A agenda começa com sete dias, incluindo hoje e os pedidos atrasados em aberto. A tela atualiza os dados a cada minuto enquanto estiver visível. Use **Tela cheia** em navegadores compatíveis.
+
+A previsão soma os biscoitos informados por sabor e os divide pelo rendimento vendável médio registrado no Diário de Produção. O rendimento usa os lotes finalizados com perdas informadas, dividindo os biscoitos vendáveis pelas massas produzidas. A tela sugere o próximo número inteiro de massas para cada sabor. Quando o Diário ainda não oferece rendimento para um sabor, a previsão fica pendente.
+
 ### Lembretes no iPhone
 
 No iOS 16.4 ou superior, abra a DoSim pelo ícone da Tela de Início, entre em Pedidos e toque em **Ativar lembretes neste aparelho**. A autorização é individual por instalação. Às 9h de Brasília, os aparelhos inscritos recebem um aviso se houver pedidos em aberto para amanhã. O toque abre a agenda. A entrega depende da conexão e dos ajustes de notificações do iPhone.

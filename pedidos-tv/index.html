@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MFJCJSGP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="theme-color" content="#773a43" />
+    <title>Modo TV | Controle de pedidos | DoSim</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/img/fav-icon.svg" />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+    <link rel="stylesheet" href="/css/pedidos-tv.css?v=1" />
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=8" defer></script>
+    <script src="/js/production-metrics.js?v=1" defer></script>
+    <script src="/js/pedidos-tv-model.js?v=1" defer></script>
+    <script src="/js/pedidos-tv.js?v=1" defer></script>
+  </head>
+  <body class="tv-page">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <main class="tv-shell" id="conteudo">
+      <header class="tv-header">
+        <div class="tv-heading">
+          <img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="152" height="76" />
+          <h1>Agenda de produção</h1>
+        </div>
+        <nav class="tv-actions" aria-label="Ações do modo TV">
+          <a class="btn btn-secondary" href="/pedidos/"><span aria-hidden="true">←</span> Voltar ao controle de pedidos</a>
+          <button type="button" class="btn btn-primary" data-tv-fullscreen hidden>Tela cheia</button>
+        </nav>
+      </header>
+
+      <div class="tv-sync" data-tv-sync>
+        <p data-tv-status role="status">Carregando a agenda de produção…</p>
+        <button type="button" class="btn btn-secondary" data-tv-retry hidden>Tentar novamente</button>
+      </div>
+
+      <div class="tv-dashboard" data-tv-dashboard hidden>
+        <div class="tv-overview">
+          <dl class="tv-stats">
+            <div>
+              <dt>Pedidos em aberto</dt>
+              <dd><strong data-tv-order-count>—</strong></dd>
+            </div>
+            <div>
+              <dt>Biscoitos solicitados</dt>
+              <dd><strong data-tv-units-count>—</strong></dd>
+            </div>
+          </dl>
+          <label class="tv-period">
+            <span>Período de entrega</span>
+            <select data-tv-period>
+              <option value="7" selected>Próximos 7 dias</option>
+              <option value="14">Próximos 14 dias</option>
+              <option value="30">Próximos 30 dias</option>
+              <option value="0">Todos em aberto</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="tv-board">
+          <section class="tv-panel" aria-labelledby="tv-orders-title">
+            <div class="tv-panel-heading">
+              <h2 id="tv-orders-title">Próximos pedidos</h2>
+              <p>Inclui entregas atrasadas que seguem em aberto.</p>
+            </div>
+            <p class="tv-empty" data-tv-orders-empty hidden>Nenhum pedido em aberto neste período.</p>
+            <ul class="tv-list" data-tv-orders role="list"></ul>
+          </section>
+
+          <section class="tv-panel tv-panel-production" aria-labelledby="tv-flavors-title">
+            <div class="tv-panel-heading">
+              <h2 id="tv-flavors-title">Massas por sabor</h2>
+              <p>A previsão usa os biscoitos vendáveis por massa do mesmo sabor no Diário de Produção. Formatos e tamanhos podem alterar o rendimento.</p>
+            </div>
+            <p class="tv-empty" data-tv-flavors-empty hidden>Nenhuma demanda de produção neste período.</p>
+            <ul class="tv-list" data-tv-flavors role="list"></ul>
+          </section>
+        </div>
+        <p class="tv-updated" data-tv-updated hidden></p>
+      </div>
+    </main>
+  </body>
+</html>
