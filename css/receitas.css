@@ -101,6 +101,8 @@
 #receita-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 #receita-form legend { margin-bottom: .5rem; font-weight: 750; }
 #receita-form fieldset p { margin-block: .45rem; }
+#receita-importacao .receitas-acoes { align-items: end; justify-content: flex-start; }
+#ingredientes-copiados:empty { display: none; }
 .receita-nome { width: min(100%, 26rem); }
 .fichas-producao .orders-field input, .fichas-producao .orders-field select, .fichas-producao .orders-field textarea {
   width: 100%;

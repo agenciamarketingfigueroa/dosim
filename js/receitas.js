@@ -11,6 +11,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const selecao = document.querySelector("#receita-selecao");
   const nova = document.querySelector("#nova-receita");
   const editar = document.querySelector("#editar-receita");
+  const copiar = document.querySelector("#copiar-ingredientes");
+  const importacao = document.querySelector("#receita-importacao");
+  const origemIngredientes = document.querySelector("#origem-ingredientes");
+  const importar = document.querySelector("#importar-ingredientes");
+  const statusImportacao = document.querySelector("#ingredientes-copiados");
   const status = document.querySelector("#receitas-status");
   const recarregar = document.querySelector("#recarregar-receitas");
   const tempos = [...document.querySelectorAll("[data-tempo-receita]")];
@@ -59,6 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderizarCaderno() {
     const receita = receitaAtual();
     detalhes.hidden = !receita;
+    copiar.disabled = !painel.hidden || !receita?.ingredientes.length;
     renderizarFotos(receita);
     if (!receita) return;
     receitaSelecionada = receita.id;
@@ -110,6 +116,40 @@ document.addEventListener("DOMContentLoaded", () => {
     if (focar) nome.focus();
   }
 
+  function prepararImportacao(novaReceita) {
+    const bases = novaReceita ? receitas.filter(receita => receita.ingredientes.length) : [];
+    importacao.hidden = !bases.length;
+    origemIngredientes.replaceChildren(new Option("Selecione a receita de origem", ""),
+      ...bases.map(receita => new Option(receita.nome, receita.id)));
+    importar.disabled = true;
+    statusImportacao.textContent = "";
+  }
+
+  function usarIngredientesDa(origem) {
+    const chave = nome => nome.trim().toLocaleLowerCase("pt-BR");
+    const repeticoes = new Map();
+    for (const linha of ingredientes.children) {
+      const nome = linha.querySelector('[data-ingrediente="nome"]').value;
+      const codigo = chave(nome);
+      repeticoes.set(codigo, (repeticoes.get(codigo) ?? 0) + 1);
+    }
+    const faltantes = origem.ingredientes.filter(({ nome }) => {
+      const codigo = chave(nome);
+      const quantidade = repeticoes.get(codigo) ?? 0;
+      if (quantidade) repeticoes.set(codigo, quantidade - 1);
+      return !quantidade;
+    });
+    if (ingredientes.childElementCount + faltantes.length > 100) {
+      statusImportacao.textContent = "A receita aceita até 100 ingredientes. Retire alguns itens antes de importar.";
+      return;
+    }
+    for (const { nome, marca, quantidade, unidade } of faltantes) incluirIngrediente({ nome, marca, quantidade, unidade });
+    const total = faltantes.length;
+    statusImportacao.textContent = !total ? "A lista já contém os ingredientes dessa receita."
+      : total === 1 ? "1 ingrediente adicionado. Ajuste a quantidade para a nova receita."
+      : `${total} ingredientes adicionados. Ajuste as quantidades para a nova receita.`;
+  }
+
   function renderizarReceitas() {
     selecao.replaceChildren(...receitas.map(receita => new Option(receita.nome, receita.id)));
     if (receitas.some(receita => receita.id === receitaSelecionada)) selecao.value = receitaSelecionada;
@@ -117,7 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderizarCaderno();
   }
 
-  function abrirFormulario(receita) {
+  function abrirFormulario(receita, origem) {
     if (ocupado) return;
     edicao = {
       id: receita?.id ?? crypto.randomUUID(),
@@ -126,6 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     tentativa = null;
     form.reset();
+    status.textContent = "";
     form.elements.nome.setCustomValidity("");
     form.elements.nome.value = receita?.nome ?? "";
     form.elements.modo_preparo.value = receita?.modo_preparo ?? "";
@@ -133,12 +174,18 @@ document.addEventListener("DOMContentLoaded", () => {
     ingredientes.replaceChildren();
     adicionarIngrediente.disabled = false;
     for (const ingrediente of receita?.ingredientes ?? []) incluirIngrediente(ingrediente);
+    prepararImportacao(!receita);
+    if (origem) {
+      origemIngredientes.value = origem.id;
+      importar.disabled = false;
+      usarIngredientesDa(origem);
+    }
     if (!receita) form.elements.oven_minutes_per_batch.value = 32;
     texto("receita-edicao-titulo", receita ? "Editar receita" : "Nova receita");
     painel.hidden = false;
     fotosIngredientes.hidden = true;
     document.querySelector("#receitas-vazio").hidden = true;
-    nova.disabled = editar.disabled = selecao.disabled = true;
+    nova.disabled = editar.disabled = copiar.disabled = selecao.disabled = true;
     form.elements.nome.focus();
   }
 
@@ -152,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function carregar() {
     if (ocupado) return;
     ocupado = form.inert = true;
-    nova.disabled = editar.disabled = recarregar.disabled = true;
+    nova.disabled = editar.disabled = copiar.disabled = recarregar.disabled = true;
     status.textContent = "Carregando receitas…";
     try {
       receitas = await auth.receitas();
@@ -173,6 +220,18 @@ document.addEventListener("DOMContentLoaded", () => {
   ingredienteDaFoto.onchange = atualizarFoto;
   nova.onclick = () => abrirFormulario(null);
   editar.onclick = () => abrirFormulario(receitaAtual());
+  copiar.onclick = () => {
+    const base = receitaAtual();
+    if (base?.ingredientes.length) abrirFormulario(null, base);
+  };
+  origemIngredientes.onchange = () => {
+    importar.disabled = !origemIngredientes.value;
+    statusImportacao.textContent = "";
+  };
+  importar.onclick = () => {
+    const base = receitas.find(receita => receita.id === origemIngredientes.value);
+    if (!ocupado && base) usarIngredientesDa(base);
+  };
   recarregar.onclick = carregar;
   document.querySelector("#cancelar-receita").onclick = fecharFormulario;
   adicionarIngrediente.onclick = () => incluirIngrediente({}, true);

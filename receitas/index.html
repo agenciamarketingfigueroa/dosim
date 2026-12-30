@@ -32,9 +32,9 @@
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=11" defer></script>
     <script src="/js/fotos-producao.js?v=1" defer></script>
-    <script src="/js/receitas.js?v=7" defer></script>
+    <script src="/js/receitas.js?v=8" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=6" />
+    <link rel="stylesheet" href="/css/receitas.css?v=8" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -72,6 +72,15 @@
 
               <fieldset>
                 <legend>Ingredientes</legend>
+                <div id="receita-importacao" hidden>
+                  <div class="receitas-acoes">
+                    <label class="orders-field receita-nome"><span>Usar ingredientes de outra receita</span>
+                      <select id="origem-ingredientes"></select>
+                    </label>
+                    <button class="order-action" type="button" id="importar-ingredientes" disabled>Adicionar à lista</button>
+                  </div>
+                  <p class="receitas-nota" id="ingredientes-copiados" role="status"></p>
+                </div>
                 <p>Salve a receita para adicionar fotos aos ingredientes.</p>
                 <div id="ingredientes-receita"></div>
                 <button class="order-action" type="button" id="adicionar-ingrediente">Adicionar ingrediente</button>
@@ -140,7 +149,10 @@
 
             <div class="receitas-indicadores">
               <section class="receitas-painel" aria-labelledby="receita-ingredientes-titulo">
-                <h3 id="receita-ingredientes-titulo">Ingredientes</h3>
+                <div class="receitas-acoes">
+                  <h3 id="receita-ingredientes-titulo">Ingredientes</h3>
+                  <button class="order-action" type="button" id="copiar-ingredientes" aria-controls="receita-edicao" disabled>Copiar ingredientes</button>
+                </div>
                 <dl id="receita-ingredientes-lista"></dl>
                 <p id="receita-ingredientes-vazio" class="receitas-nota">Ingredientes a informar.</p>
                 <section class="receita-fotos" id="fotos-ingredientes" aria-labelledby="fotos-ingredientes-titulo" hidden>

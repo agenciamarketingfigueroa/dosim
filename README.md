@@ -175,6 +175,8 @@ O agendamento está em `supabase/lembretes.sql` e o envio em `supabase/functions
 
 Cada ferramenta tem uma entrada própria na área interna. Em `/receitas/`, registre ingredientes, marcas, quantidades, modo de preparo, pré-aquecimento e temperatura. Em `/diario-de-producao/`, registre o sabor e as medições do lote. O vínculo com o caderninho é opcional e pode ser acrescentado em **Ações → Vincular receita**. O forno começa em 32 minutos por fornada nos novos lotes e o valor pode ser editado ou apagado.
 
+Use **Copiar ingredientes** em uma receita para iniciar uma nova ficha e ajustar as quantidades. Se a ficha nova já estiver aberta, use **Usar ingredientes de outra receita** para acrescentar os itens faltantes e conservar o que já foi preenchido.
+
 O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos lotes concluídos que têm as três etapas informadas. As médias usam as massas equivalentes ou os biscoitos vendáveis dessa amostra. Use 0 para embalagem quando ela não se aplicar. O forno aparece à parte. Os campos vazios ficam sem informação.
 
 O Diário usa **Salgado** com 3 mm e os demais sabores com 6 mm. As médias usam os vendáveis divididos pelas receitas equivalentes concluídas do mesmo sabor. Lotes históricos com medidas incompatíveis ficam fora da média atual. Os registros antigos de Queijo sem indicação de espessura permanecem no histórico por falta de evidência de 3 mm.
