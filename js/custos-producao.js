@@ -7,7 +7,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const selecaoReceita = document.querySelector("#custo-receita");
   const selecaoPadrao = document.querySelector("#custo-padrao");
-  const selecaoInsumo = document.querySelector("#insumo-selecao");
+  const linksCustos = document.querySelectorAll("[data-custos-painel]");
+  const listaInsumos = document.querySelector("#insumos-lista");
+  const buscaInsumo = document.querySelector("#insumo-busca");
+  const novoInsumo = document.querySelector("#novo-insumo");
+  const editorInsumo = document.querySelector("#editar-insumo");
+  const statusInsumo = document.querySelector("#insumo-status");
   const formInsumo = document.querySelector("#insumo-form");
   const formGastos = document.querySelector("#gastos-form");
   const formForno = document.querySelector("#forno-form");
@@ -21,13 +26,28 @@ document.addEventListener("DOMContentLoaded", () => {
   const camposLegados = ["energia_por_receita", "materiais_por_receita", "embalagem_por_biscoito"];
   const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 });
   const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+  const quantidades = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
   const custo = valor => valor == null ? "Pendente de preenchimento" : reais.format(valor);
   const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
   const numero = input => input.value === "" ? null : input.valueAsNumber;
   const modeloPadroes = globalThis.DoSimProductionPatterns;
   const modeloCustos = globalThis.DoSimDirectCosts;
-  let receitas, gastos, insumos, lotes, forno, padroes, rascunhoInsumo, tentativa;
+  const categorias = { ingrediente: "Ingrediente", material: "Material de produção", embalagem: "Embalagem" };
+  const chave = modeloCustos.chaveInsumo;
+  let receitas, gastos, insumos, lotes, forno, padroes, idInsumo, insumoEmEdicao, tentativa;
+  let catalogo = new Map();
   let ocupado = false;
+
+  function mostrarPainel() {
+    const pagina = location.hash.slice(1) || "custo-por-receita";
+    if (pagina !== "custo-por-receita" && pagina !== "precos-de-compra") return;
+    for (const link of linksCustos) {
+      const id = link.dataset.custosPainel;
+      document.getElementById(id).hidden = id !== pagina;
+      if (id === pagina) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
 
   function definirOcupado(valor) {
     ocupado = valor;
@@ -36,7 +56,68 @@ document.addEventListener("DOMContentLoaded", () => {
     formForno.inert = ocupado || !forno;
     selecaoReceita.disabled = ocupado || !receitas?.length;
     selecaoPadrao.disabled = ocupado || !receitas?.length || !padroes?.length;
+    novoInsumo.disabled = buscaInsumo.disabled = listaInsumos.inert = ocupado || !insumos;
     recarregar.disabled = ocupado;
+  }
+
+  function compraCompleta(compra) {
+    return compra?.quantidade > 0 && Boolean(compra.unidade) && Number.isFinite(compra.preco);
+  }
+
+  function descreverCompra(compra) {
+    if (!compra) return "Preço a cadastrar";
+    if (!compraCompleta(compra)) return "Compra incompleta";
+    return `${quantidades.format(compra.quantidade)} ${compra.unidade} · ${reais.format(compra.preco)}`;
+  }
+
+  function contarReceitas(total) {
+    return total ? `Em ${total} ${total === 1 ? "receita" : "receitas"}` : "";
+  }
+
+  function montarCatalogo() {
+    catalogo = new Map((insumos ?? []).map(compra => [chave(compra.nome), { nome: compra.nome, compra, receitas: new Set() }]));
+    for (const receita of receitas ?? []) {
+      for (const { nome } of receita.ingredientes) {
+        const codigo = chave(nome);
+        if (!catalogo.has(codigo)) catalogo.set(codigo, { nome, receitas: new Set() });
+        catalogo.get(codigo).receitas.add(receita.id);
+      }
+    }
+    const sugestoes = [...catalogo.values()].filter(entrada => entrada.receitas.size).map(entrada => entrada.nome);
+    document.querySelector("#nomes-ingredientes").replaceChildren(...sugestoes.sort().map(nome => new Option(nome, nome)));
+    renderizarCatalogo();
+  }
+
+  function botaoDeCompra(entrada) {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "order-action";
+    botao.textContent = !entrada.compra ? "Cadastrar preço" : compraCompleta(entrada.compra) ? "Atualizar preço" : "Completar compra";
+    botao.onclick = () => abrirInsumo(entrada);
+    return botao;
+  }
+
+  function renderizarCatalogo() {
+    const filtro = chave(buscaInsumo.value);
+    const entradas = insumos ? [...catalogo.entries()].filter(([codigo]) => codigo.includes(filtro)).map(([, entrada]) => entrada) : [];
+    entradas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    listaInsumos.replaceChildren(...entradas.map(entrada => {
+      const linha = document.createElement("li");
+      const detalhes = document.createElement("div");
+      const nome = document.createElement("strong");
+      const uso = document.createElement("p");
+      const compra = document.createElement("p");
+      nome.textContent = entrada.nome;
+      uso.className = "receitas-nota";
+      const categoria = categorias[entrada.compra?.categoria] ?? (entrada.receitas.size ? "Ingrediente" : "Categoria a informar");
+      uso.textContent = [categoria, contarReceitas(entrada.receitas.size)].filter(Boolean).join(" · ");
+      compra.textContent = descreverCompra(entrada.compra);
+      detalhes.append(nome, uso);
+      linha.append(detalhes, compra, botaoDeCompra(entrada));
+      return linha;
+    }));
+    texto("insumos-estado", !insumos ? "Os preços de compra estão indisponíveis."
+      : entradas.length ? "" : filtro ? "Nenhum insumo encontrado." : "Nenhum insumo cadastrado.");
   }
 
   function opcoesDeInsumo(categoria) {
@@ -120,6 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const padrao = padroes?.find(item => item.id === selecaoPadrao.value);
     const extras = gastos?.find(item => item.receita_id === receita?.id && (item.padrao_id ?? null) === (padrao?.id ?? null)) ?? {};
     document.querySelector("#custo-resultado").hidden = !receita;
+    document.querySelector("#consumo-receita").hidden = !receita;
     document.querySelector("#custos-sem-receita").hidden = receitas?.length !== 0;
     texto("custo-fornada", custo(modeloCustos.custoFornada(forno)));
     if (atualizarFormulario) preencherConsumo(extras.configuracao, padrao);
@@ -154,32 +236,62 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const item of dados.itens) {
       const linha = document.createElement("div");
       const nome = document.createElement("dt");
+      const quantidade = document.createElement("small");
       const valor = document.createElement("dd");
+      const compra = document.createElement("small");
       nome.textContent = item.nome;
+      quantidade.className = compra.className = "receita-ingrediente-marca";
+      quantidade.textContent = item.quantidade == null ? "Quantidade a informar em Receitas" : `${quantidades.format(item.quantidade)} ${item.unidade}`;
+      nome.append(quantidade);
       valor.textContent = custo(item.custo);
+      const entrada = catalogo.get(chave(item.nome));
+      if (insumos && entrada) {
+        compra.textContent = descreverCompra(item.compra);
+        if (item.compra && compraCompleta(item.compra) && item.custo == null && item.quantidade != null) {
+          compra.textContent += " · confira as unidades";
+        } else if (!item.compra && entrada.compra) {
+          compra.textContent = `Cadastrado como ${categorias[entrada.compra.categoria].toLocaleLowerCase("pt-BR")}`;
+        }
+        valor.append(compra, botaoDeCompra(entrada));
+      }
       linha.append(nome, valor);
       lista.append(linha);
     }
-    if (!dados.itens.length) lista.textContent = "Ingredientes a informar no caderninho.";
+    document.querySelector("#custos-ingredientes-vazio").hidden = Boolean(dados.itens.length);
   }
 
-  function preencherInsumo() {
-    rascunhoInsumo = selecaoInsumo.value || crypto.randomUUID();
-    const item = insumos?.find(insumo => insumo.id === selecaoInsumo.value);
-    selecionarFoto(item?.id);
+  function abrirInsumo(entrada) {
+    if (ocupado || !insumos) return;
+    if (location.hash !== "#precos-de-compra") location.hash = "precos-de-compra";
+    mostrarPainel();
+    insumoEmEdicao = entrada?.compra;
+    idInsumo = insumoEmEdicao?.id ?? crypto.randomUUID();
+    formInsumo.reset();
+    statusInsumo.textContent = "";
     formInsumo.elements.nome.setCustomValidity("");
-    for (const campo of ["nome", "quantidade", "unidade", "preco", "categoria"]) formInsumo.elements[campo].value = item?.[campo] ?? "";
+    formInsumo.elements.nome.value = entrada?.nome ?? "";
+    formInsumo.elements.categoria.value = insumoEmEdicao?.categoria ?? (entrada?.receitas.size ? "ingrediente" : "");
+    for (const campo of ["quantidade", "unidade", "preco"]) formInsumo.elements[campo].value = insumoEmEdicao?.[campo] ?? "";
+    texto("insumo-editor-titulo", entrada?.nome ?? "Novo insumo");
+    texto("insumo-contexto", entrada?.receitas.size
+      ? `${contarReceitas(entrada.receitas.size)}. O nome do ingrediente vincula o preço ao caderninho.`
+      : "Informe a quantidade total comprada e o preço pago.");
+    editorInsumo.hidden = false;
+    selecionarFoto(insumoEmEdicao?.id);
+    const campoInicial = entrada?.compra ? "preco" : entrada ? "quantidade" : "nome";
+    formInsumo.elements[campoInicial].focus();
   }
 
-  function renderizarInsumos(id = selecaoInsumo.value) {
-    selecaoInsumo.replaceChildren(new Option("Novo insumo", ""), ...(insumos ?? []).map(item => new Option(item.nome, item.id)));
-    selecaoInsumo.value = insumos?.some(item => item.id === id) ? id : "";
-    preencherInsumo();
+  function fecharInsumo() {
+    editorInsumo.hidden = true;
+    selecionarFoto(undefined);
+    if (!buscaInsumo.disabled) buscaInsumo.focus();
   }
 
   async function carregar() {
     if (ocupado) return;
     definirOcupado(true);
+    fecharInsumo();
     status.textContent = "Carregando informações de produção…";
     const id = selecaoReceita.value;
     const padraoId = selecaoPadrao.value;
@@ -195,25 +307,23 @@ document.addEventListener("DOMContentLoaded", () => {
       modeloPadroes.label(padrao), padrao.id
     )));
     if (padroes?.some(padrao => padrao.id === padraoId)) selecaoPadrao.value = padraoId;
-    const nomes = new Set((receitas ?? []).flatMap(receita => receita.ingredientes.map(item => item.nome)));
-    document.querySelector("#nomes-ingredientes").replaceChildren(...[...nomes].sort().map(nome => new Option(nome, nome)));
-    renderizarInsumos();
+    montarCatalogo();
     preencherForno();
     renderizarCusto(true);
     definirOcupado(false);
   }
 
-  async function gravar(api, valores, atualizar) {
+  async function gravar(api, valores, atualizar, feedback = status) {
     const assinatura = JSON.stringify(valores);
     if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
     definirOcupado(true);
-    status.textContent = "Salvando…";
+    feedback.textContent = "Salvando…";
     try {
       atualizar(await api({ ...valores, operacao: tentativa.operacao }));
       renderizarCusto();
-      status.textContent = "Dados salvos.";
+      feedback.textContent = "Dados salvos.";
     } catch (erro) {
-      status.textContent = erro.message;
+      feedback.textContent = erro.message;
       if (erro.status === 409) recarregar.hidden = false;
     } finally {
       definirOcupado(false);
@@ -222,7 +332,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   selecaoReceita.onchange = () => renderizarCusto(true);
   selecaoPadrao.onchange = () => renderizarCusto(true);
-  selecaoInsumo.onchange = preencherInsumo;
+  window.addEventListener("hashchange", mostrarPainel);
+  buscaInsumo.oninput = renderizarCatalogo;
+  novoInsumo.onclick = () => abrirInsumo();
+  document.querySelector("#cancelar-insumo").onclick = fecharInsumo;
   formGastos.elements.embalagem.onchange = atualizarEmbalagem;
   formGastos.elements.sem_materiais.onchange = atualizarMateriais;
   adicionarMaterial.onclick = () => incluirMaterial({}, true);
@@ -238,21 +351,24 @@ document.addEventListener("DOMContentLoaded", () => {
       input.reportValidity();
       return;
     }
-    const cadastrado = insumos.find(item => item.nome.toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR"));
-    if (cadastrado && cadastrado.id !== selecaoInsumo.value) {
-      input.setCustomValidity("Selecione o insumo cadastrado para atualizar o preço.");
+    const cadastrado = catalogo.get(chave(nome))?.compra;
+    if (cadastrado && cadastrado.id !== idInsumo) {
+      input.setCustomValidity("Este insumo já está na lista. Use Atualizar preço no cadastro existente.");
       input.reportValidity();
       return;
     }
-    const anterior = insumos.find(item => item.id === selecaoInsumo.value)?.versao ?? null;
     gravar(auth.insumos, {
-      insumo: rascunhoInsumo, anterior, nome, unidade: formInsumo.elements.unidade.value, categoria: formInsumo.elements.categoria.value,
+      insumo: idInsumo, anterior: insumoEmEdicao?.versao ?? null, nome,
+      unidade: formInsumo.elements.unidade.value, categoria: formInsumo.elements.categoria.value,
       quantidade: numero(formInsumo.elements.quantidade), preco: numero(formInsumo.elements.preco),
     }, lista => {
       insumos = lista;
-      renderizarInsumos(rascunhoInsumo);
+      insumoEmEdicao = insumos.find(insumo => insumo.id === idInsumo);
+      texto("insumo-editor-titulo", insumoEmEdicao.nome);
+      selecionarFoto(insumoEmEdicao.id);
+      montarCatalogo();
       atualizarVinculos();
-    });
+    }, statusInsumo);
   };
   formGastos.onsubmit = event => {
     event.preventDefault();
@@ -285,5 +401,6 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   document.querySelector("[data-custos-producao]").hidden = false;
+  mostrarPainel();
   carregar();
 });

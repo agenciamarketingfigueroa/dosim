@@ -41,10 +41,11 @@
     const compras = new Map(insumos.map(insumo => [insumo.id, insumo]));
     const comprasIngredientes = new Map(insumos.filter(insumo => !insumo.categoria || insumo.categoria === "ingrediente")
       .map(insumo => [chave(insumo.nome), insumo]));
-    const itens = ingredientes.map(item => ({
-      nome: item.nome,
-      custo: custoDoInsumo(item, comprasIngredientes.get(chave(item.nome)), unidadesReceita),
-    }));
+    const itens = ingredientes.map(item => {
+      const compra = comprasIngredientes.get(chave(item.nome));
+      return { nome: item.nome, quantidade: item.quantidade, unidade: item.unidade, compra,
+        custo: custoDoInsumo(item, compra, unidadesReceita) };
+    });
     const ingredientesPorReceita = itens.length ? somarCustos(itens.map(item => item.custo)) : null;
     const materiaisPorReceita = Array.isArray(materiais) ? somarCustos(materiais.map(item => {
       const compra = compras.get(item.insumo_id);
@@ -76,5 +77,5 @@
     return { producao, ...calcular(receita.ingredientes, insumos, configuracao, fornoDoPadrao, producao?.yieldPerRecipe) };
   }
 
-  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, custoFornada });
+  globalThis.DoSimDirectCosts = Object.freeze({ calcular, calcularPadrao, custoFornada, chaveInsumo: chave });
 })();

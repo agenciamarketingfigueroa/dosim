@@ -62,6 +62,36 @@
 .receitas-nota + .receitas-nota { margin-top: .5rem; }
 .custos-aviso { margin-top: 1rem; }
 .custos-selecao { margin-block: .75rem; }
+.custos-navegacao { display: flex; flex-wrap: wrap; gap: .5rem; }
+.custos-navegacao a {
+  padding: .55rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  color: var(--primary-strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+.custos-navegacao a[aria-current] { border-color: var(--primary-strong); background: #f5eee4; }
+.custos-navegacao a:hover { text-decoration: underline; }
+.custos-painel:not([hidden]) { display: grid; gap: 1.25rem; }
+.custos-detalhe { margin-top: .5rem; }
+.custos-opcoes > summary { font-size: 1rem; }
+.custos-editor { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; }
+.custos-busca { width: min(100%, 26rem); margin-block: 1rem .4rem; }
+.custos-insumos { margin: 0; padding: 0; list-style: none; }
+.custos-insumos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .35rem 1rem;
+  padding-block: .75rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.custos-insumos .order-action { justify-self: start; }
+#custos-ingredientes-lista dd { min-width: 0; }
+#custos-ingredientes-lista dd button { margin-top: .35rem; }
+#custos-ingredientes-lista small { font-weight: 500; }
 .custos-form { display: grid; gap: .85rem; margin-top: 1rem; }
 .custos-form[inert] { opacity: .6; }
 .custos-materiais { min-width: 0; margin: 0; padding: .65rem .9rem .9rem; border: 1px solid var(--line); border-radius: .7rem; }
@@ -120,4 +150,6 @@
 
 @media (max-width: 480px) {
   .receitas-campos { grid-template-columns: minmax(0, 1fr); }
+  .custos-insumos li { grid-template-columns: minmax(0, 1fr) auto; }
+  .custos-insumos li .order-action { grid-column: 2; grid-row: 1 / span 2; }
 }

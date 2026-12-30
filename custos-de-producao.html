@@ -32,11 +32,11 @@
     <script src="/js/painel-config.js" defer></script>
     <script src="/js/internal-auth.js?v=11" defer></script>
     <script src="/js/production-metrics.js?v=2" defer></script>
-    <script src="/js/direct-costs.js?v=4" defer></script>
+    <script src="/js/direct-costs.js?v=5" defer></script>
     <script src="/js/fotos-producao.js?v=1" defer></script>
-    <script src="/js/custos-producao.js?v=3" defer></script>
+    <script src="/js/custos-producao.js?v=4" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
-    <link rel="stylesheet" href="/css/receitas.css?v=6" />
+    <link rel="stylesheet" href="/css/receitas.css?v=7" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -61,96 +61,152 @@
             <button class="order-action" type="button" id="recarregar-custos" hidden>Recarregar dados</button>
           </div>
 
-          <section class="receitas-painel receitas-custos" aria-labelledby="custo-titulo">
-            <h2 id="custo-titulo">Custo direto</h2>
-            <div class="receitas-campos custos-selecao">
-              <label class="orders-field"><span>Receita</span><select id="custo-receita" disabled></select></label>
-              <label class="orders-field"><span>Padrão de produção</span><select id="custo-padrao" disabled></select></label>
-            </div>
-            <p id="custos-sem-receita" class="receitas-nota" hidden>Cadastre uma receita no caderninho para calcular seu custo.</p>
-            <div id="custo-resultado" hidden>
-              <dl class="custos-comparacao">
-                <div><dt>Custo por receita</dt><dd id="custo-total-receita">—</dd></div>
-                <div><dt>Vendáveis por receita</dt><dd id="custo-yield">—</dd></div>
-                <div><dt>Por biscoito sem embalagem</dt><dd id="custo-biscoito-sem-embalagem">—</dd></div>
-                <div><dt>Por biscoito com a embalagem selecionada</dt><dd id="custo-direto-biscoito">—</dd></div>
-              </dl>
-              <p id="custo-rendimento" class="receitas-nota"></p>
-              <details>
-                <summary>Componentes do custo</summary>
-                <dl>
-                  <div><dt>Ingredientes por receita</dt><dd id="custo-ingredientes">—</dd></div>
-                  <div><dt>Materiais por receita</dt><dd id="custo-materiais">—</dd></div>
-                  <div><dt>Gás por receita</dt><dd id="custo-gas">—</dd></div>
-                  <div><dt>Embalagem por biscoito</dt><dd id="custo-embalagem">—</dd></div>
-                </dl>
-              </details>
-              <details id="custo-legado" hidden>
-                <summary>Registros anteriores de custo</summary>
-                <p class="receitas-nota">Use esses registros para conferir quais insumos e quantidades precisam ser cadastrados.</p>
-                <dl>
-                  <div><dt>Energia e gás por receita</dt><dd id="legado-energia_por_receita"></dd></div>
-                  <div><dt>Materiais por receita</dt><dd id="legado-materiais_por_receita"></dd></div>
-                  <div><dt>Embalagem por biscoito</dt><dd id="legado-embalagem_por_biscoito"></dd></div>
-                </dl>
-              </details>
-              <details>
-                <summary>Custos dos ingredientes</summary>
-                <dl id="custos-ingredientes-lista"></dl>
-              </details>
-              <p class="receitas-nota custos-aviso">O custo direto exclui mão de obra. O lucro líquido é apurado separadamente com as receitas e despesas do negócio.</p>
-            </div>
-          </section>
+          <nav class="custos-navegacao" aria-label="Seções de custos">
+            <a href="#custo-por-receita" data-custos-painel="custo-por-receita" aria-current="location">Custo por receita</a>
+            <a href="#precos-de-compra" data-custos-painel="precos-de-compra">Preços de compra</a>
+          </nav>
 
-          <div class="receitas-indicadores">
-            <section class="receitas-painel" aria-labelledby="insumos-titulo">
-              <h2 id="insumos-titulo">Preços de insumos</h2>
-              <form class="custos-form" id="insumo-form" inert>
-                <label class="orders-field"><span>Insumo cadastrado</span>
-                  <select id="insumo-selecao"><option value="">Novo insumo</option></select>
-                </label>
-                <label class="orders-field"><span>Nome do insumo</span>
-                  <input name="nome" maxlength="80" list="nomes-ingredientes" required />
-                </label>
-                <label class="orders-field"><span>Categoria</span>
-                  <select name="categoria" required>
-                    <option value="">Selecione</option><option value="ingrediente">Ingrediente</option>
-                    <option value="material">Material de produção</option><option value="embalagem">Embalagem</option>
-                  </select></label>
-                <datalist id="nomes-ingredientes"></datalist>
-                <div class="receitas-campos">
-                  <label class="orders-field"><span>Quantidade comprada</span>
-                    <input name="quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" />
-                  </label>
-                  <label class="orders-field"><span>Unidade de compra</span>
-                    <select name="unidade" required>
-                      <option value="">Selecione</option>
-                      <option value="g">g</option><option value="kg">kg</option>
-                      <option value="ml">ml</option><option value="l">L</option>
-                      <option value="un">unidade</option>
-                      <option value="cm">cm</option><option value="m">m</option>
-                    </select>
-                  </label>
-                </div>
-                <label class="orders-field"><span>Preço pago (R$)</span>
-                  <input name="preco" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" />
-                </label>
-                <p class="receitas-nota">Use o mesmo nome registrado no caderninho. O cálculo exige unidades compatíveis entre a compra e a receita.</p>
-                <div><button class="btn btn-primary" type="submit">Salvar insumo</button></div>
-              </form>
-              <div class="foto-producao" id="foto-insumo" hidden>
-                <img alt="Foto interna do insumo" hidden />
-                <form>
-                  <label class="orders-field"><span>Foto interna do insumo</span>
-                    <input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-                  <button class="order-action" type="submit">Salvar foto do insumo</button>
-                </form>
-                <p class="receitas-nota" role="status"></p>
+          <div class="custos-painel" id="custo-por-receita">
+            <section class="receitas-painel receitas-custos" aria-labelledby="custo-titulo">
+              <h2 id="custo-titulo">Custo direto</h2>
+              <div class="receitas-campos custos-selecao">
+                <label class="orders-field"><span>Receita</span><select id="custo-receita" disabled></select></label>
+                <label class="orders-field"><span>Padrão de produção</span><select id="custo-padrao" disabled></select></label>
+              </div>
+              <p id="custos-sem-receita" class="receitas-nota" hidden>Cadastre uma receita no caderninho para calcular seu custo.</p>
+              <div id="custo-resultado" hidden>
+                <dl class="custos-comparacao">
+                  <div><dt>Custo por receita</dt><dd id="custo-total-receita">—</dd></div>
+                  <div><dt>Vendáveis por receita</dt><dd id="custo-yield">—</dd></div>
+                  <div><dt>Por biscoito sem embalagem</dt><dd id="custo-biscoito-sem-embalagem">—</dd></div>
+                  <div><dt>Por biscoito com a embalagem selecionada</dt><dd id="custo-direto-biscoito">—</dd></div>
+                </dl>
+                <p id="custo-rendimento" class="receitas-nota"></p>
+                <details>
+                  <summary>Componentes do custo</summary>
+                  <dl>
+                    <div><dt>Ingredientes por receita</dt><dd id="custo-ingredientes">—</dd></div>
+                    <div><dt>Materiais por receita</dt><dd id="custo-materiais">—</dd></div>
+                    <div><dt>Gás por receita</dt><dd id="custo-gas">—</dd></div>
+                    <div><dt>Embalagem por biscoito</dt><dd id="custo-embalagem">—</dd></div>
+                  </dl>
+                </details>
+                <details id="custo-legado" hidden>
+                  <summary>Registros anteriores de custo</summary>
+                  <p class="receitas-nota">Use esses registros para conferir quais insumos e quantidades precisam ser cadastrados.</p>
+                  <dl>
+                    <div><dt>Energia e gás por receita</dt><dd id="legado-energia_por_receita"></dd></div>
+                    <div><dt>Materiais por receita</dt><dd id="legado-materiais_por_receita"></dd></div>
+                    <div><dt>Embalagem por biscoito</dt><dd id="legado-embalagem_por_biscoito"></dd></div>
+                  </dl>
+                </details>
+                <details open>
+                  <summary>Custos dos ingredientes</summary>
+                  <p class="receitas-nota custos-detalhe">As quantidades vêm do caderninho. O preço de compra é compartilhado pelas receitas que usam o mesmo ingrediente.</p>
+                  <dl id="custos-ingredientes-lista"></dl>
+                  <p id="custos-ingredientes-vazio" class="receitas-nota" hidden>Ingredientes a informar no caderninho.</p>
+                </details>
+                <p class="receitas-nota custos-aviso">O custo direto exclui mão de obra. O lucro líquido é apurado separadamente com as receitas e despesas do negócio.</p>
               </div>
             </section>
 
-            <section class="receitas-painel" aria-labelledby="forno-titulo">
-              <h2 id="forno-titulo">Forno a gás</h2>
+            <details class="receitas-painel custos-opcoes" id="consumo-receita" hidden>
+              <summary>Consumo desta receita e padrão</summary>
+              <p id="gastos-nome" class="receitas-nota custos-detalhe"></p>
+              <form class="custos-form" id="gastos-form" inert>
+                <div class="receitas-campos">
+                  <label class="orders-field"><span>Fornadas a gás equivalentes por receita</span>
+                    <input name="fornadas_por_receita" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" /></label>
+                  <label class="orders-field" id="tempo-forno-padrao" hidden><span>Tempo de forno medido neste padrão (min por fornada)</span>
+                    <input name="tempo_forno_minutos" type="number" inputmode="decimal" min="0.01" max="999999" step="0.01" disabled /></label>
+                  <label class="orders-field"><span>Embalagem usada</span>
+                    <select name="embalagem"></select></label>
+                  <label class="orders-field" id="rendimento-embalagem" hidden><span>Biscoitos por embalagem</span>
+                    <input name="unidades_por_embalagem" type="number" inputmode="numeric" min="1" max="999999" step="1" /></label>
+                </div>
+                <p class="receitas-nota">Informe a parcela de fornada usada pela receita neste padrão. Use 0 se a produção dispensar gás.</p>
+                <fieldset class="custos-materiais">
+                  <legend>Materiais por receita</legend>
+                  <label><input type="checkbox" name="sem_materiais" /> Sem materiais de produção</label>
+                  <div id="materiais-receita"></div>
+                  <button class="order-action" type="button" id="adicionar-material">Adicionar material</button>
+                  <template id="modelo-material">
+                    <div class="receitas-ingrediente">
+                      <label class="orders-field"><span>Material cadastrado</span><select data-material="insumo_id" required></select></label>
+                      <label class="orders-field"><span>Quantidade usada</span>
+                        <input data-material="quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" required /></label>
+                      <label class="orders-field"><span>Unidade</span><select data-material="unidade" required></select></label>
+                      <button class="order-action" type="button" aria-label="Remover material">Remover</button>
+                    </div>
+                  </template>
+                </fieldset>
+                <div><button class="btn btn-primary" type="submit">Salvar consumo da receita</button></div>
+              </form>
+            </details>
+          </div>
+
+          <div class="custos-painel" id="precos-de-compra" hidden>
+            <section class="receitas-painel" aria-labelledby="insumos-titulo">
+              <div class="receitas-acoes">
+                <h2 id="insumos-titulo">Preços de compra</h2>
+                <button class="order-action" id="novo-insumo" type="button" disabled>Novo insumo</button>
+              </div>
+              <p class="receitas-nota custos-detalhe">Cadastre cada insumo uma vez. Atualize aqui os preços de ingredientes, materiais e embalagens.</p>
+              <section class="custos-editor" id="editar-insumo" aria-labelledby="insumo-editor-titulo" hidden>
+                <h3 id="insumo-editor-titulo">Compra do insumo</h3>
+                <p class="receitas-nota" id="insumo-contexto"></p>
+                <form class="custos-form" id="insumo-form" inert>
+                  <label class="orders-field"><span>Nome do insumo</span>
+                    <input name="nome" maxlength="80" list="nomes-ingredientes" required />
+                  </label>
+                  <label class="orders-field"><span>Categoria</span>
+                    <select name="categoria" required>
+                      <option value="">Selecione</option><option value="ingrediente">Ingrediente</option>
+                      <option value="material">Material de produção</option><option value="embalagem">Embalagem</option>
+                    </select></label>
+                  <datalist id="nomes-ingredientes"></datalist>
+                  <div class="receitas-campos">
+                    <label class="orders-field"><span>Quantidade comprada</span>
+                      <input name="quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" />
+                    </label>
+                    <label class="orders-field"><span>Unidade de compra</span>
+                      <select name="unidade" required>
+                        <option value="">Selecione</option>
+                        <option value="g">g</option><option value="kg">kg</option>
+                        <option value="ml">ml</option><option value="l">L</option>
+                        <option value="un">unidade</option>
+                        <option value="cm">cm</option><option value="m">m</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="orders-field"><span>Preço pago (R$)</span>
+                    <input name="preco" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" />
+                  </label>
+                  <div class="orders-form-actions">
+                    <button class="btn btn-primary" type="submit">Salvar insumo</button>
+                    <button class="btn btn-secondary" type="button" id="cancelar-insumo">Fechar</button>
+                  </div>
+                  <p class="receitas-nota" id="insumo-status" role="status"></p>
+                </form>
+                <div class="foto-producao" id="foto-insumo" hidden>
+                  <img alt="Foto interna do insumo" hidden />
+                  <form>
+                    <label class="orders-field"><span>Foto interna do insumo</span>
+                      <input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                    <button class="order-action" type="submit">Salvar foto do insumo</button>
+                  </form>
+                  <p class="receitas-nota" role="status"></p>
+                </div>
+              </section>
+              <label class="orders-field custos-busca"><span>Buscar insumo</span>
+                <input type="search" id="insumo-busca" disabled />
+              </label>
+              <ul id="insumos-lista" class="custos-insumos"></ul>
+              <p class="receitas-nota" id="insumos-estado" role="status"></p>
+            </section>
+
+            <details class="receitas-painel custos-opcoes">
+              <summary>Parâmetros do forno a gás</summary>
               <form class="custos-form" id="forno-form" inert>
                 <div class="receitas-campos">
                   <label class="orders-field"><span>Tempo por fornada (min)</span>
@@ -165,42 +221,8 @@
                 <dl><div><dt>Gás por fornada configurada</dt><dd id="custo-fornada">—</dd></div></dl>
                 <div><button class="btn btn-primary" type="submit">Salvar parâmetros do forno</button></div>
               </form>
-            </section>
+            </details>
           </div>
-
-          <section class="receitas-painel" aria-labelledby="gastos-titulo">
-            <h2 id="gastos-titulo">Consumo por receita e padrão</h2>
-            <p id="gastos-nome" class="receitas-nota"></p>
-            <form class="custos-form" id="gastos-form" inert>
-              <div class="receitas-campos">
-                <label class="orders-field"><span>Fornadas a gás equivalentes por receita</span>
-                  <input name="fornadas_por_receita" type="number" inputmode="decimal" min="0" max="999999" step="0.0001" /></label>
-                <label class="orders-field" id="tempo-forno-padrao" hidden><span>Tempo de forno medido neste padrão (min por fornada)</span>
-                  <input name="tempo_forno_minutos" type="number" inputmode="decimal" min="0.01" max="999999" step="0.01" disabled /></label>
-                <label class="orders-field"><span>Embalagem usada</span>
-                  <select name="embalagem"></select></label>
-                <label class="orders-field" id="rendimento-embalagem" hidden><span>Biscoitos por embalagem</span>
-                  <input name="unidades_por_embalagem" type="number" inputmode="numeric" min="1" max="999999" step="1" /></label>
-              </div>
-              <p class="receitas-nota">Informe a parcela de fornada usada pela receita neste padrão. Use 0 se a produção dispensar gás.</p>
-              <fieldset class="custos-materiais">
-                <legend>Materiais por receita</legend>
-                <label><input type="checkbox" name="sem_materiais" /> Sem materiais de produção</label>
-                <div id="materiais-receita"></div>
-                <button class="order-action" type="button" id="adicionar-material">Adicionar material</button>
-                <template id="modelo-material">
-                  <div class="receitas-ingrediente">
-                    <label class="orders-field"><span>Material cadastrado</span><select data-material="insumo_id" required></select></label>
-                    <label class="orders-field"><span>Quantidade usada</span>
-                      <input data-material="quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" required /></label>
-                    <label class="orders-field"><span>Unidade</span><select data-material="unidade" required></select></label>
-                    <button class="order-action" type="button" aria-label="Remover material">Remover</button>
-                  </div>
-                </template>
-              </fieldset>
-              <div><button class="btn btn-primary" type="submit">Salvar consumo da receita</button></div>
-            </form>
-          </section>
         </div>
       </section>
     </main>

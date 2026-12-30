@@ -179,7 +179,7 @@ O trabalho ativo médio usa a soma dos tempos de preparo, corte e embalagem dos 
 
 Em **Padrões de produção**, dentro de Receitas, cadastre o grupo, a espessura em mm e, se necessário, o cortador ou formato. **Salgado 3 mm** já aparece como opção no catálogo. Vincule a receita e o padrão ao lote. O Diário guarda uma cópia das medidas e oferece **Classificar lote** para completar a informação sem editar as medições anteriores. Lotes sem espessura ficam em um grupo histórico separado.
 
-Em `/custos-de-producao/`, cadastre os insumos com o preço e a quantidade de compra. Use os mesmos nomes do caderninho para ingredientes. Selecione os materiais e a embalagem no cadastro de consumo da receita. Unidades incompatíveis e dados ausentes deixam o custo pendente de preenchimento.
+Em `/custos-de-producao/`, **Preços de compra** reúne os ingredientes do caderninho pelo nome. Cadastre ou atualize o preço e a quantidade de compra uma vez para cada insumo. Em **Custo por receita**, consulte as quantidades do caderninho e o custo proporcional de cada ingrediente. Selecione os materiais e a embalagem em **Consumo desta receita e padrão**. Unidades incompatíveis e dados ausentes deixam o custo pendente de preenchimento.
 
 O perfil do forno parte de 32 minutos e R$ 132 pelo botijão. Para calcular o custo de gás, informe a capacidade em kg e o consumo do forno em g/h. Para cada receita e padrão, registre seu tempo medido de forno, a parcela de fornada, materiais e embalagem. O custo direto por biscoito divide ingredientes, gás e materiais pelo rendimento vendável dos lotes vinculados àquela receita e àquele padrão. A embalagem aparece separadamente. A equipe pode sinalizar quando gás, materiais ou embalagem não se aplicam. Mão de obra fica fora do cálculo.
 
