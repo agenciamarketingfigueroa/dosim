@@ -183,6 +183,10 @@ O Diário usa **Salgado** com 3 mm, **Ninho com Nutella** com dois discos de 3 m
 
 Em `/custos-de-producao/`, **Preços de compra** reúne ingredientes, embalagens e materiais. Registre uma vez o preço e a quantidade comprada de cada insumo. Os parâmetros do gás ficam na mesma ferramenta.
 
+Em `/fornecedores/`, cadastre lojas, contatos e endereços e vincule os insumos existentes. Abra **Ver ficha** em **Custos de produção** para comparar cotações, consultar o histórico e registrar compras. Informe o preço por embalagem e o frete total das embalagens registradas. Na cotação, o frete corresponde à quantidade mínima indicada. A comparação agrupa marca, variante e medida. Cotações vencidas e cotações com frete a confirmar ficam consultáveis no histórico.
+
+Ao registrar uma compra, marque **Atualizar o custo do insumo com esta compra** para aplicar o valor efetivo, incluindo o frete rateado. Uma cotação pode ter foto própria, que fica no armazenamento privado.
+
 Em `/precificacao/`, escolha a receita, o sabor e a embalagem para consultar o custo direto por biscoito e por pacote. **Consumo de produção** guarda os materiais e as fornadas da receita. O custo usa quantidades do caderninho, preços de compra e o rendimento vendável do Diário. Se houver lotes concluídos vinculados a receitas para aquele sabor, a consulta usa os da receita selecionada. Nos demais casos, usa o histórico do próprio sabor. Valores faltantes ficam pendentes. O cálculo exclui mão de obra.
 
 Os parâmetros do forno partem de 32 minutos e R$ 132 pelo botijão. O custo de gás exige capacidade do botijão em kg e consumo do forno em g/h. O Salgado usa seu próprio tempo medido por fornada.
@@ -191,7 +195,7 @@ Guarde cadastros internos no projeto autenticado do Supabase. Use armazenamento 
 
 Depois de salvar a receita, use **Fotos dos ingredientes** para selecionar um ingrediente e anexar sua foto. Em **Unidade**, o caderninho também aceita tampa e scoops de 3 g, 5 g e 15 g. O custo dos scoops usa o peso indicado. A medida em tampas precisa de equivalência conhecida para ser convertida.
 
-Em uma instalação nova, aplique `supabase/painel.sql`, `supabase/atualizacao-recheados.sql` e `supabase/fotos-producao.sql`, nessa ordem. Em uma instalação com o catálogo já existente, aplique `supabase/atualizacao-recheados.sql` para habilitar montagem, marca dos insumos e sessões do forno. Os lotes, preços e orçamentos anteriores permanecem preservados. O passo a passo está em [Atualização de produção](docs/_interno/atualizacao-producao.md).
+Em uma instalação nova, aplique `supabase/painel.sql`, `supabase/atualizacao-recheados.sql`, `supabase/fotos-producao.sql` e `supabase/fornecedores.sql`, nessa ordem. Em uma instalação com o catálogo já existente, aplique `supabase/fornecedores.sql` após a estrutura de Custos de produção para habilitar as compras e cotações. O passo a passo da atualização de recheados está em [Atualização de produção](docs/_interno/atualizacao-producao.md).
 
 Receitas abre como uma galeria com duas colunas no celular, fotos existentes e cartões por sabor. A ficha inclui a finalização separada da massa. A Nutella parte de 7 g por vendável como estimativa editável; medições reais comparáveis do Diário substituem essa referência. O preço pago e o peso do pote são preenchidos pela equipe em Custos. A lista compacta de compras mostra marca, embalagem, último preço, custo por medida e pendências, com foto ampliável. O gás inclui o preaquecimento por sessão e as fornadas; o rateio entre lotes usa o tempo de forno de cada um, sem alterar o indicador de duração por fornada.
 

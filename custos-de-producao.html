@@ -30,13 +30,17 @@
     <link rel="stylesheet" href="/css/pedidos.css?v=4" />
     <script src="/js/main.js?v=20261029" defer></script>
     <script src="/js/painel-config.js" defer></script>
-    <script src="/js/internal-auth.js?v=20261230" defer></script>
+    <script src="/js/internal-auth.js?v=fornecedores-1" defer></script>
     <script src="/js/production-metrics.js?v=20261230" defer></script>
     <script src="/js/direct-costs.js?v=20261230" defer></script>
     <script src="/js/fotos-producao.js?v=20261230" defer></script>
-    <script src="/js/custos-producao.js?v=20261230" defer></script>
+    <script src="/js/comparar-insumos.js?v=1" defer></script>
+    <script src="/js/fornecedores-links.js?v=1" defer></script>
+    <script src="/js/custos-fornecedores.js?v=1" defer></script>
+    <script src="/js/custos-producao.js?v=fornecedores-1" defer></script>
     <link rel="stylesheet" href="/css/cute.css?v=20261029" />
     <link rel="stylesheet" href="/css/receitas.css?v=20261230" />
+    <link rel="stylesheet" href="/css/custos-fornecedores.css?v=1" />
   </head>
   <body class="orders-page">
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -50,6 +54,7 @@
           <header class="receitas-header">
             <nav aria-label="Navegação interna">
               <a href="/area-interna/"><span aria-hidden="true">←</span> Área interna</a>
+              <a href="/fornecedores/">Fornecedores</a>
               <a href="/receitas/">Receitas</a>
               <a href="/precificacao/">Precificação</a>
             </nav>
@@ -115,9 +120,111 @@
                   <p class="receitas-nota" role="status"></p>
                 </div>
               </section>
-              <label class="orders-field custos-busca"><span>Buscar insumo</span>
-                <input type="search" id="insumo-busca" disabled />
-              </label>
+              <section id="ficha-compras" class="custos-editor compras-ficha" aria-labelledby="ficha-compras-titulo" hidden>
+                <div class="receitas-acoes">
+                  <h3 id="ficha-compras-titulo" tabindex="-1"></h3>
+                  <div class="compras-acoes">
+                    <button class="order-action" id="ficha-compras-editar" type="button">Editar cadastro</button>
+                    <button class="order-action" id="ficha-compras-fechar" type="button">Fechar ficha</button>
+                  </div>
+                </div>
+                <p id="ficha-compras-custo" class="receitas-nota"></p>
+                <p id="ficha-compras-ultima" class="receitas-nota" hidden></p>
+                <p id="ficha-compras-status" class="receitas-nota" role="status"></p>
+                <div class="compras-acoes" id="ficha-compras-acoes" hidden>
+                  <button class="btn btn-primary" id="nova-cotacao" type="button">Adicionar cotação</button>
+                  <button class="btn btn-secondary" id="nova-compra" type="button">Registrar compra</button>
+                </div>
+                <p class="receitas-nota" id="ficha-compras-sem-fornecedor" hidden>Cadastre uma loja para registrar uma cotação ou compra. <a href="/fornecedores/">Abrir Fornecedores</a></p>
+
+                <form class="custos-form compras-form" id="registro-compra-form" hidden>
+                  <h4 id="registro-compra-titulo"></h4>
+                  <label class="orders-field"><span>Fornecedor</span><select name="fornecedor_id" required></select></label>
+                  <div class="compras-campos">
+                    <label class="orders-field"><span>Marca</span><input name="marca" maxlength="80" placeholder="Use Sem marca quando aplicável" /></label>
+                    <label class="orders-field"><span>Variante ou formulação</span><input name="variante" maxlength="120" placeholder="Ex.: integral ou padrão" /></label>
+                    <label class="orders-field"><span>Quantidade por embalagem</span>
+                      <input name="embalagem_quantidade" type="number" inputmode="decimal" min="0.0001" max="999999" step="0.0001" required /></label>
+                    <label class="orders-field"><span>Unidade de medida</span><select name="unidade" required>
+                      <option value="">Selecione</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option>
+                      <option value="l">L</option><option value="un">unidade</option><option value="cm">cm</option><option value="m">m</option>
+                    </select></label>
+                    <label class="orders-field"><span id="registro-compra-preco">Preço por embalagem (R$)</span>
+                      <input name="preco" type="number" inputmode="decimal" min="0" max="999999" step="0.01" required /></label>
+                    <label class="orders-field"><span>Quantidade mínima para o preço</span>
+                      <input name="quantidade_minima" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" required /></label>
+                    <label class="orders-field" data-registro-compra hidden><span>Embalagens compradas</span>
+                      <input name="pacotes" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" disabled /></label>
+                    <label class="orders-field"><span>Frete do lote</span><select name="frete_status">
+                      <option value="desconhecido">Frete a confirmar</option><option value="nao_se_aplica">Sem frete</option><option value="informado">Frete informado</option>
+                    </select></label>
+                    <label class="orders-field" id="registro-compra-frete" hidden><span>Frete total (R$)</span>
+                      <input name="frete" type="number" inputmode="decimal" min="0" max="999999" step="0.01" disabled /></label>
+                    <label class="orders-field"><span id="registro-compra-data">Data da consulta</span><input name="data" type="date" required /></label>
+                    <label class="orders-field" data-registro-cotacao><span>Válida até (opcional)</span><input name="validade" type="date" /></label>
+                  </div>
+                  <p id="registro-compra-previa" class="receitas-nota" aria-live="polite"></p>
+                  <label data-registro-cotacao><input type="checkbox" name="confirmado" /> Preço confirmado com o fornecedor</label>
+                  <details>
+                    <summary>Link do produto, vendedor e observações</summary>
+                    <div class="compras-campos">
+                      <label class="orders-field"><span>Link direto do produto</span><input name="url_produto" type="url" maxlength="2048" inputmode="url" placeholder="https://" /></label>
+                      <label class="orders-field"><span>Vendedor no marketplace</span><input name="vendedor" maxlength="120" /></label>
+                    </div>
+                    <label class="orders-field"><span>Observações</span><textarea name="observacoes" maxlength="1500" rows="2"></textarea></label>
+                  </details>
+                  <label class="orders-field"><span>Foto real do produto (opcional)</span><input name="foto" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+                  <label data-registro-compra hidden><input type="checkbox" name="usar_no_custo" disabled /> Atualizar o custo do insumo com esta compra</label>
+                  <p id="registro-compra-custo-ajuda" class="receitas-nota" hidden></p>
+                  <p id="registro-compra-status" class="receitas-nota" role="status"></p>
+                  <div class="orders-form-actions">
+                    <button id="registro-compra-salvar" class="btn btn-primary" type="submit">Salvar cotação</button>
+                    <button id="registro-compra-cancelar" class="btn btn-secondary" type="button">Cancelar</button>
+                  </div>
+                </form>
+
+                <div id="ficha-compras-dados" hidden>
+                  <h4>Comparar cotações</h4>
+                  <p id="ficha-compras-data" class="receitas-nota"></p>
+                  <div id="ficha-compras-comparacao" class="compras-secoes"></div>
+                  <details>
+                    <summary>Fornecedores vinculados</summary>
+                    <ul id="ficha-compras-fornecedores" class="compras-lista"></ul>
+                  </details>
+                  <details id="historico-compras">
+                    <summary>Histórico de compras e cotações</summary>
+                    <ul id="ficha-compras-historico" class="compras-lista"></ul>
+                  </details>
+                  <details id="historico-precos-anteriores" hidden>
+                    <summary>Preços anteriores do cadastro</summary>
+                    <ul id="ficha-compras-legado" class="compras-lista"></ul>
+                  </details>
+                  <div class="foto-producao" id="foto-registro-compra" hidden>
+                    <h4 id="foto-registro-compra-titulo" tabindex="-1">Foto do registro</h4>
+                    <img alt="Foto do produto registrado" hidden />
+                    <form>
+                      <label class="orders-field"><span>Escolher foto do registro</span><input type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+                      <button class="order-action" type="submit">Salvar foto do registro</button>
+                    </form>
+                    <p class="receitas-nota" role="status"></p>
+                  </div>
+                </div>
+              </section>
+
+              <div class="compras-campos compras-filtros">
+                <label class="orders-field"><span>Buscar insumo</span><input type="search" id="insumo-busca" disabled /></label>
+                <label class="orders-field"><span>Categoria</span><select id="insumo-categoria-filtro" disabled>
+                  <option value="">Todas as categorias</option><option value="ingrediente">Ingredientes</option>
+                  <option value="embalagem">Embalagens</option><option value="material">Materiais</option>
+                </select></label>
+                <label class="orders-field"><span>Fornecedor</span><select id="insumo-fornecedor-filtro" disabled>
+                  <option value="">Todos os fornecedores</option>
+                </select></label>
+              </div>
+              <details id="melhores-precos-compras" hidden>
+                <summary>Melhores preços conhecidos</summary>
+                <ul id="melhores-precos-lista" class="compras-lista"></ul>
+              </details>
               <ul id="insumos-lista" class="custos-insumos"></ul>
               <p class="receitas-nota" id="insumos-estado" role="status"></p>
             </section>

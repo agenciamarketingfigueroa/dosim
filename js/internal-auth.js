@@ -79,17 +79,18 @@
 
   async function fotoProducao(tipo, id, arquivo) {
     const ids = typeof id === "string" ? id.split("/") : [];
-    const partesEsperadas = tipo === "ingredientes" ? 2 : (["receitas", "insumos"].includes(tipo) ? 1 : 0);
+    const partesEsperadas = tipo === "ingredientes" ? 2 : (["receitas", "insumos", "registros"].includes(tipo) ? 1 : 0);
     const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
     if (!partesEsperadas || ids.length !== partesEsperadas || !ids.every(parte => uuid.test(parte))) {
       throw new Error("Cadastro de produção inválido.");
     }
     const caminho = ids.map(parte => parte.toLowerCase()).join("/");
+    const armazenamento = tipo === "registros" ? "dosim-fotos-fornecedores" : "dosim-fotos-producao";
     const token = await accessToken();
     const rota = arquivo ? "object" : "object/authenticated";
     let response;
     try {
-      response = await fetch(`${config.url.replace(/\/$/, "")}/storage/v1/${rota}/dosim-fotos-producao/${tipo}/${caminho}`, {
+      response = await fetch(`${config.url.replace(/\/$/, "")}/storage/v1/${rota}/${armazenamento}/${tipo}/${caminho}`, {
         method: arquivo ? "POST" : "GET",
         headers: { apikey: config.publishableKey, Authorization: `Bearer ${token}`,
           ...(arquivo ? { "Content-Type": arquivo.type, "x-upsert": "true", "Cache-Control": "max-age=0" } : {}) },
@@ -140,6 +141,14 @@
     },
     async insumos(body = {}) {
       return request("/rest/v1/rpc/dosim_insumos", body, await accessToken());
+    },
+    async fornecedores(acao = "ler", dados = {}) {
+      try {
+        return await request("/rest/v1/rpc/dosim_fornecedores", { acao, dados }, await accessToken());
+      } catch (erro) {
+        if (erro.status === 404) erro.message = "O banco ainda precisa da atualização de Fornecedores.";
+        throw erro;
+      }
     },
     async custosProducao(body = {}) {
       return request("/rest/v1/rpc/dosim_custos_producao", body, await accessToken());

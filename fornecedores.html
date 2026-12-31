@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MFJCJSGP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-name" content="DoSim" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="DoSim" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Fornecedores | DoSim</title>
+    <meta name="theme-color" content="#6f4e37" />
+    <link rel="icon" type="image/svg+xml" href="/assets/img/fav-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/pedidos.css?v=4" />
+    <script src="/js/main.js?v=20261029" defer></script>
+    <script src="/js/painel-config.js" defer></script>
+    <script src="/js/internal-auth.js?v=fornecedores-1" defer></script>
+    <script src="/js/comparar-insumos.js?v=1" defer></script>
+    <script src="/js/fornecedores-links.js?v=1" defer></script>
+    <script src="/js/fornecedores.js?v=1" defer></script>
+    <link rel="stylesheet" href="/css/cute.css?v=20261029" />
+    <link rel="stylesheet" href="/css/receitas.css?v=20261230" />
+    <link rel="stylesheet" href="/css/fornecedores.css?v=1" />
+  </head>
+  <body class="orders-page">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+    <div class="announcement">Feito à mão <span aria-hidden="true">♥</span> para dizer, presentear e celebrar <span aria-hidden="true">♥</span> Contagem · MG</div>
+<header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="DoSim Confeitaria — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="152" height="76"></a><button class="menu-toggle" type="button" aria-label="Abrir menu principal" aria-expanded="false" aria-controls="menu-principal"><span></span><span></span><span></span></button><nav id="menu-principal" class="site-nav" aria-label="Menu principal"><ul><li><a href="/">Início</a></li><li><a href="/colecoes/">Coleções</a></li><li><a href="/produtos">Presentes</a></li><li><a href="/gramatura">Sabores</a></li><li><a href="/biscoitos-personalizados">Personalizados</a></li><li><a class="nav-order" href="/atendimento">Vamos encomendar? <span aria-hidden="true">↗</span></a></li></ul></nav></div></header>
+
+    <main id="conteudo" class="orders-main">
+      <section class="orders-dashboard fichas-producao" data-fornecedores hidden>
+        <div class="container orders-shell">
+          <header class="receitas-header">
+            <nav aria-label="Navegação interna">
+              <a href="/area-interna/"><span aria-hidden="true">←</span> Área interna</a>
+              <a href="/custos-de-producao/">Custos de produção</a>
+            </nav>
+            <div class="receitas-acoes">
+              <h1 class="section-title" id="fornecedores-titulo">Fornecedores</h1>
+              <button class="btn btn-primary fornecedores-toque" type="button" id="novo-fornecedor" disabled>Novo fornecedor</button>
+            </div>
+          </header>
+
+          <div class="receitas-retorno">
+            <p id="fornecedores-status" role="status"></p>
+            <button class="order-action fornecedores-toque" type="button" id="recarregar-fornecedores" hidden>Recarregar fornecedores</button>
+          </div>
+
+          <section class="receitas-painel" id="fornecedores-listagem" aria-labelledby="fornecedores-titulo">
+            <div class="receitas-campos fornecedores-filtros">
+              <label class="orders-field"><span>Buscar fornecedor ou insumo</span>
+                <input type="search" id="fornecedor-busca" disabled />
+              </label>
+              <label class="orders-field"><span>Tipo de loja</span>
+                <select id="fornecedor-tipo-filtro" disabled>
+                  <option value="">Todos os tipos</option><option value="fisica">Física</option><option value="online">On-line</option><option value="ambas">Ambas</option>
+                </select>
+              </label>
+            </div>
+            <ul id="fornecedores-lista" class="fornecedores-lista"></ul>
+            <p class="receitas-nota" id="fornecedores-lista-status" role="status"></p>
+          </section>
+
+          <section class="receitas-painel" id="fornecedor-edicao" aria-labelledby="fornecedor-edicao-titulo" hidden>
+            <h2 id="fornecedor-edicao-titulo">Novo fornecedor</h2>
+            <form class="custos-form" id="fornecedor-form" inert>
+              <div class="receitas-campos">
+                <label class="orders-field"><span>Nome da loja</span>
+                  <input name="nome" type="text" maxlength="120" required />
+                </label>
+                <label class="orders-field"><span>Tipo de loja</span>
+                  <select name="tipo" required>
+                    <option value="">Selecione</option><option value="fisica">Física</option><option value="online">On-line</option><option value="ambas">Ambas</option>
+                  </select>
+                </label>
+              </div>
+              <div class="receitas-campos">
+                <label class="orders-field"><span>Contato</span><input name="contato" type="text" maxlength="160" /></label>
+                <label class="orders-field"><span>WhatsApp</span>
+                  <input name="whatsapp" type="tel" inputmode="tel" maxlength="30" autocomplete="off" />
+                </label>
+              </div>
+              <label class="orders-field"><span>Endereço</span><input name="endereco" type="text" maxlength="240" /></label>
+              <div class="receitas-campos">
+                <label class="orders-field"><span>Bairro</span><input name="bairro" type="text" maxlength="100" /></label>
+                <label class="orders-field"><span>Cidade</span><input name="cidade" type="text" maxlength="100" /></label>
+              </div>
+              <label class="orders-field"><span>Site ou link do marketplace</span>
+                <input name="site" type="url" inputmode="url" maxlength="1000" placeholder="https://" />
+              </label>
+              <label class="orders-field"><span>Observações</span><textarea name="observacoes" rows="3" maxlength="1000"></textarea></label>
+              <div class="orders-form-actions">
+                <button class="btn btn-primary" type="submit">Salvar fornecedor</button>
+                <button class="btn btn-secondary" id="cancelar-fornecedor" type="button">Cancelar</button>
+              </div>
+              <p class="receitas-nota" id="fornecedor-form-status" role="status"></p>
+            </form>
+          </section>
+
+          <section class="receitas-painel fornecedor-ficha" id="fornecedor-ficha" aria-labelledby="fornecedor-ficha-titulo" hidden>
+            <button class="order-action fornecedores-toque" type="button" id="voltar-fornecedores">← Todos os fornecedores</button>
+            <div class="receitas-acoes">
+              <div>
+                <h2 id="fornecedor-ficha-titulo" tabindex="-1"></h2>
+                <p class="receitas-nota" id="fornecedor-ficha-tipo"></p>
+              </div>
+              <button type="button" class="order-action fornecedores-toque" id="editar-fornecedor">Editar fornecedor</button>
+            </div>
+            <dl class="fornecedor-informacoes" id="fornecedor-informacoes"></dl>
+            <div class="fornecedores-acoes" id="fornecedor-links"></div>
+
+            <section aria-labelledby="fornecedor-produtos-titulo">
+              <h3 id="fornecedor-produtos-titulo">Insumos vinculados</h3>
+              <details class="fornecedor-vinculo" id="fornecedor-vinculo">
+                <summary>Vincular insumo</summary>
+                <form class="custos-form" id="fornecedor-vinculo-form" inert>
+                  <label class="orders-field"><span>Insumo cadastrado</span><select name="insumo_id" required></select></label>
+                  <div class="orders-form-actions">
+                    <button class="btn btn-primary" type="submit" id="salvar-vinculo">Salvar vínculo</button>
+                    <button class="btn btn-secondary" type="button" id="cancelar-vinculo">Cancelar</button>
+                  </div>
+                  <p class="receitas-nota" id="fornecedor-vinculo-status" role="status"></p>
+                </form>
+              </details>
+              <p class="receitas-nota" id="fornecedor-produtos-status" role="status"></p>
+              <ul class="fornecedores-lista" id="fornecedor-produtos"></ul>
+            </section>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><div class="container"><div class="footer-inner"><div><a class="footer-logo" href="/" aria-label="DoSim — início"><img src="/assets/img/logo-escura-confeitaria.svg" alt="DoSim Confeitaria" width="155" height="80" loading="lazy"></a><p class="footer-note">Pequeno no tamanho. Grande no carinho.</p></div><div class="footer-links"><a href="/colecoes/">Nossas coleções</a><a href="/contato">Contato</a><a href="https://www.instagram.com/dosimconfeitaria/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://wa.me/5531996154698" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></div><div class="footer-bottom"><span>© <span data-current-year>2026</span> DoSim Confeitaria · Contagem, MG</span><span>Cada biscoito é um passo para o nosso sim. ♡</span><a href="/area-interna">Área interna</a></div></div></footer>
+  </body>
+</html>
