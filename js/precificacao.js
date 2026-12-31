@@ -157,8 +157,9 @@ document.addEventListener("DOMContentLoaded", () => {
       ...fontes, receita, sabor: saborDaFicha(receita),
       embalagem: recarregarEmbalagem ? undefined : lerEmbalagem(),
     });
-    const qualificacao = dados.custosParciais ? " · parcial" : dados.estimativas.length ? " · estimado" : "";
-    const custoComOrigem = valor => Number.isFinite(valor) ? custo(valor) + qualificacao : custo(valor);
+    const estimado = Boolean(dados.estimativas.length);
+    const custoComOrigem = (valor, comEstimativa = estimado) => Number.isFinite(valor)
+      ? custo(valor) + (dados.custosParciais ? " · parcial" : comEstimativa ? " · estimado" : "") : custo(valor);
     if (recarregarEmbalagem) preencherEmbalagem(dados.embalagemCadastrada);
     const embalagemUsada = lerEmbalagem();
     const comPacote = Boolean(embalagemUsada?.insumo_id);
@@ -173,7 +174,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const custoPacote = pacote && dados.porBiscoito != null ? dados.porBiscoito * pacote : null;
     custoVenda = comPacote ? custoPacote : dados.porBiscoito;
     custoVendaParcial = dados.custosParciais;
-    custoVendaEstimado = Boolean(dados.estimativas.length);
+    custoVendaEstimado = estimado;
     texto("custo-total-pacote", custoComOrigem(custoPacote));
     texto("precificacao-rotulo-preco", comPacote ? "Preço de venda por pacote (R$)" : "Preço de venda por biscoito (R$)");
     texto("precificacao-rotulo-quantidade", comPacote ? "Pacotes na encomenda" : "Biscoitos na encomenda");
@@ -186,16 +187,18 @@ document.addEventListener("DOMContentLoaded", () => {
     texto("custo-espessura", descricao.join(" · "));
     porId("precificacao-ficha").href = "/receitas/?receita=" + encodeURIComponent(receita.id);
     const amostra = dados.producao;
-    texto("custo-yield", amostra?.productionCount ? decimal.format(amostra.yieldPerRecipe)
+    const referenciaYield = dados.usaRendimentoDeSeisMm ? " · referência de 6 mm" : "";
+    texto("custo-yield", amostra?.productionCount ? decimal.format(amostra.yieldPerRecipe) + referenciaYield
       : amostra ? "Rendimento pendente" : "Diário indisponível");
     if (amostra?.productionCount) {
       const total = amostra.productionCount + (amostra.productionCount === 1 ? " lote" : " lotes");
       const origem = dados.usaHistoricoDoSabor ? " do histórico do sabor" : " desta receita";
-      texto("custo-rendimento", total + origem + " · " + decimal.format(amostra.sellableCount)
+      const resumo = dados.usaRendimentoDeSeisMm ? "Média ponderada de 6 mm · " + total : total + origem;
+      texto("custo-rendimento", resumo + " · " + decimal.format(amostra.sellableCount)
         + " vendáveis em " + decimal.format(amostra.recipeCount) + " receitas equivalentes.");
     } else texto("custo-rendimento", "");
 
-    texto("custo-total-receita", custoComOrigem(dados.porReceita));
+    texto("custo-total-receita", custoComOrigem(dados.porReceita, dados.usaRendimentoDeSeisMm ? dados.gas.estimado : estimado));
     texto("custo-biscoito-sem-embalagem", custoComOrigem(dados.porBiscoitoSemEmbalagem));
     texto("custo-direto-biscoito", custoComOrigem(dados.porBiscoito));
     const subtotal = porId("custo-subtotal-conhecido");

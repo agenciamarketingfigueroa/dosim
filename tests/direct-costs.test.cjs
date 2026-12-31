@@ -202,3 +202,47 @@ test("Precificação flags reference costs and missing prices and never borrows 
   assert.equal(semRendimento.porBiscoitoSemEmbalagem, null);
   assert.match(semRendimento.pendencias.join(" "), /lote concluído com unidades vendáveis/i);
 });
+
+test("Precificação uses a weighted 6 mm yield reference and the selected recipe's own costs", () => {
+  const { calcularPrecificacao } = globalThis.DoSimDirectCosts;
+  const ficha = { id: "c", nome: "Canela", ingredientes: receita, oven_minutes_per_batch: 25, preheat_minutes: 4 };
+  const precoForaDaReferencia = { massas: 1, biscoitos: 900, perdas: 0 };
+  const lotes = [
+    { sabor: "Tradicional", massas: 2, biscoitos: 124, perdas: 4, gas: { fornadas: 9, sessao_id: "s1" } },
+    { sabor: "Chocolate", padrao_id: "doce-6", massas: 1, biscoitos: 103, perdas: 3 },
+    { sabor: "Ovomaltine", ...precoForaDaReferencia, espessura_mm: 3 },
+    { sabor: "Salgado", ...precoForaDaReferencia },
+    { sabor: "Cappuccino", ...precoForaDaReferencia, fora_das_medias: true },
+    { sabor: "Canela", receita_id: ficha.id, ...precoForaDaReferencia, corte_parcial: true },
+    { sabor: "Ninho com Nutella", espessura_mm: 6, massas: 1,
+      montagem: { discos: 800, finalizados: 400, vendaveis: 400, partes_por_unidade: 2 } },
+  ];
+  const dados = { receita: ficha, lotes, forno, insumos: compras, embalagem: { sem_embalagem: true },
+    padroes: [{ id: "doce-6", grupo: "doce", espessura_mm: 6 }],
+    sessoes: [{ id: "s1", ciclos: 3, preheat_minutes: 40 }] };
+  const referencia = calcularPrecificacao(dados);
+  assert.equal(referencia.usaRendimentoDeSeisMm, true);
+  assert.equal(referencia.producao.productionCount, 2);
+  assert.equal(referencia.producao.yieldPerRecipe, 220 / 3);
+  assert.equal(referencia.gas.minutosForno, 25);
+  assert.equal(referencia.gas.minutosPre, 4);
+  assert.ok(Math.abs(referencia.porBiscoito - 3.58 / (220 / 3)) < 1e-12);
+  assert.match(referencia.estimativas.join(" "), /outros sabores de 6 mm/);
+
+  const loteProprio = { sabor: "Canela", receita_id: ficha.id, massas: 2, biscoitos: 150, perdas: 2 };
+  const proprio = calcularPrecificacao({ ...dados, lotes: [...lotes, loteProprio] });
+  assert.equal(proprio.usaRendimentoDeSeisMm, false);
+  assert.equal(proprio.producao.yieldPerRecipe, 74);
+  const semVendaveis = calcularPrecificacao({ ...dados, lotes: [...lotes, { ...loteProprio, perdas: 150 }] });
+  assert.equal(semVendaveis.producao.yieldPerRecipe, 0);
+  assert.equal(semVendaveis.usaRendimentoDeSeisMm, false);
+
+  const semReferencia = calcularPrecificacao({ ...dados, lotes: lotes.slice(2) });
+  assert.equal(semReferencia.producao.yieldPerRecipe, null);
+  assert.equal(semReferencia.porBiscoito, null);
+  for (const nome of ["Salgado", "Ninho com Nutella"]) {
+    const especial = calcularPrecificacao({ ...dados, receita: { ...ficha, nome }, lotes: lotes.slice(0, 2) });
+    assert.equal(especial.producao.yieldPerRecipe, null);
+    assert.equal(especial.usaRendimentoDeSeisMm, false);
+  }
+});

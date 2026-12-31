@@ -100,7 +100,7 @@
     const vinculados = comparaveis.filter(lote => lote.receita_id);
     const usaHistoricoDoSabor = opcoes.amostra ? opcoes.amostra.some(lote => !lote.receita_id) : !summarize(vinculados).productionCount;
     const amostra = opcoes.amostra ?? (usaHistoricoDoSabor ? comparaveis : vinculados.filter(lote => lote.receita_id === receita.id));
-    const producao = lotes == null ? null : summarize(amostra);
+    const producao = lotes == null ? null : opcoes.producaoDeReferencia ?? summarize(amostra);
     const tempo = opcoes.fichaTecnica ? receita.oven_minutes_per_batch
       : configuracao?.tempo_forno_minutos ?? (modelo.profile(sabor)?.grupo === "salgado" ? null : forno?.tempo_minutos);
     // A finalização nunca entra no peso ou custo dos ingredientes da massa.
@@ -313,17 +313,42 @@
     return `Verifique a compatibilidade das unidades de ${nome}.`;
   }
 
+  function rendimentoDeSeisMm(lotes, padroes, receita, sabor, perfil) {
+    const { saborKey, profile, matchesFlavor } = globalThis.DoSimProductionPatterns;
+    const { summarize } = globalThis.DoSimProductionMetrics;
+    const padroesPorId = new Map(padroes.map(padrao => [padrao.id, padrao]));
+    const chaveSabor = saborKey(sabor);
+    const comparaveis = lotes.filter(lote => {
+      if (lote.montagem || lote.receita_id === receita.id || saborKey(lote.sabor) === chaveSabor) return false;
+      const regra = profile(lote.sabor);
+      if (regra?.espessura_mm !== 6 || regra.grupo !== perfil.grupo) return false;
+      const padrao = padroesPorId.get(lote.padrao_id);
+      if ((lote.grupo ?? padrao?.grupo ?? regra.grupo) !== perfil.grupo) return false;
+      const espessura = lote.espessura_mm ?? padrao?.espessura_mm;
+      return espessura == null ? matchesFlavor(lote, lote.sabor) : espessura === 6;
+    });
+    const producao = summarize(comparaveis);
+    return quantidadeValida(producao.yieldPerRecipe) ? producao : null;
+  }
+
   function calcularPrecificacao({ receita, receitas, sabor = receita.nome, lotes, insumos = [], gastos = [], padroes = [], forno, sessoes, embalagem }) {
     const { perfil, amostra, registro, saborReal } = selecionarAmostra(receita, sabor, lotes ?? [], padroes, gastos);
+    const finalizacao = recipeFinishing(receita);
+    const { profile } = globalThis.DoSimProductionPatterns;
+    const { summarize } = globalThis.DoSimProductionMetrics;
+    const podeUsarReferencia = lotes != null && perfil.espessura_mm === 6 && profile(saborReal)?.espessura_mm === 6
+      && !finalizacao && !summarize(amostra).productionCount;
+    const producaoDeReferencia = podeUsarReferencia ? rendimentoDeSeisMm(lotes, padroes, receita, saborReal, perfil) : null;
     const configuracao = registro?.configuracao;
     const embalagemCadastrada = configuracao?.embalagem ?? null;
     const custosParciais = !Array.isArray(configuracao?.materiais);
     const consumo = { ...configuracao, materiais: custosParciais ? [] : configuracao.materiais,
       embalagem: embalagem === undefined ? embalagemCadastrada : embalagem };
-    const dados = calcularPorSabor(receita, saborReal, lotes, insumos, consumo, forno, sessoes, { amostra, fichaTecnica: true, receitas });
-    const finalizacao = recipeFinishing(receita);
+    const dados = calcularPorSabor(receita, saborReal, lotes, insumos, consumo, forno, sessoes,
+      { amostra, producaoDeReferencia, fichaTecnica: true, receitas });
     const pendencias = [...dados.gas.pendencias];
     const estimativas = [...dados.gas.estimativas];
+    if (producaoDeReferencia) estimativas.unshift("O rendimento estimado usa a média ponderada de outros sabores de 6 mm.");
     if (custosParciais) estimativas.push("O custo parcial usa os valores conhecidos. Materiais adicionais sem cadastro ficam pendentes.");
     if (!perfil.espessura_mm) pendencias.push("Informe a espessura do padrão de produção.");
     if (lotes == null) pendencias.push("O Diário de Produção está indisponível para consulta.");
@@ -358,7 +383,8 @@
       ? dados.producao.yieldPerRecipe * dados.recheioPorBiscoito : null;
     const subtotalConhecidoPorReceita = dados.ingredientesPorReceita == null ? null : dados.ingredientesPorReceita
       + (dados.materiaisPorReceita ?? 0) + (dados.gas.pre ?? 0) + (dados.gas.forno ?? 0) + (recheioTotal ?? 0);
-    return { ...dados, perfil, embalagemCadastrada, materiaisPorReceita: custosParciais ? null : dados.materiaisPorReceita,
+    return { ...dados, perfil, embalagemCadastrada, usaRendimentoDeSeisMm: producaoDeReferencia != null,
+      materiaisPorReceita: custosParciais ? null : dados.materiaisPorReceita,
       custosParciais, pendencias: [...new Set(pendencias)], estimativas, subtotalConhecidoPorReceita };
   }
 
