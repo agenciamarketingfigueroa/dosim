@@ -92,3 +92,31 @@ test('measurements for a different filling never replace the registered referenc
   assert.equal(dados.gramasPorUnidade,7);
   assert.equal(dados.recheioEstimado,true);
 });
+
+test('Precificação de Ninho soma recheio por vendável e embalagem por unidade de venda', () => {
+  const ficha = {...receita, oven_minutes_per_batch:23, preheat_minutes:0};
+  const dados = {
+    receita:ficha,
+    lotes:[lote, {...lote, espessura_mm:6}, {...lote, montagem:null, biscoitos:100, perdas:0},
+      {...lote, montagem:{...assembly, insumo:'Outro recheio', vendaveis:20}}],
+    insumos:[...compras, {id:'saco', nome:'Saco', categoria:'embalagem', quantidade:20, preco:10, unidade:'un'}],
+    forno,
+    gastos:[{receita_id:ficha.id, padrao_id:patterns.NINHO_RECHEADO, configuracao:{...config, fornadas_por_receita:1}}],
+    embalagem:{insumo_id:'saco', unidades_por_embalagem:5},
+  };
+  const resultado = costs.calcularPrecificacao(dados);
+  assert.equal(resultado.perfil.partes_por_unidade,2);
+  assert.equal(resultado.producao.yieldPerRecipe,48);
+  assert.equal(resultado.gas.minutosForno,23);
+  assert.equal(resultado.recheioPorBiscoito,0.6);
+  assert.ok(Math.abs(resultado.porReceita - (3.46 + 48*0.6)) < 1e-12);
+  assert.ok(Math.abs(resultado.porBiscoito - (3.46/48 + 0.6 + 0.1)) < 1e-12);
+  assert.deepEqual(resultado.embalagemCadastrada,{sem_embalagem:true});
+  const loteLegado = {...lote, receita_id:ficha.id, espessura_mm:6, montagem:null, biscoitos:100, perdas:0};
+  const pendente = costs.calcularPrecificacao({...dados,lotes:[loteLegado]});
+  assert.equal(pendente.perfil.espessura_mm,3);
+  assert.equal(pendente.porBiscoito,null);
+  assert.equal(pendente.porReceita,null);
+  assert.ok(Math.abs(pendente.subtotalConhecidoPorReceita - 3.46) < 1e-12);
+  assert.match(pendente.pendencias.join(' '),/biscoitos recheados vendáveis/i);
+});

@@ -130,3 +130,75 @@ test("prices each flavor from comparable lots and applies the chosen package by 
   const comVinculo = [...lotes, { sabor: "Salgado", receita_id: "outra", espessura_mm: 3, massas: 1, biscoitos: 175, perdas: 0 }];
   assert.equal(calcularPorSabor(ficha, "Salgado", comVinculo, compras, config, forno).producao.yieldPerRecipe, null);
 });
+
+test("Precificação uses current recipe minutes, real oven batches and one shared preheat allocation", () => {
+  const { calcularPrecificacao } = globalThis.DoSimDirectCosts;
+  const doce = { id: "d", nome: "Tradicional", ingredientes: receita, oven_minutes_per_batch: 20 };
+  const salgado = { id: "s", nome: "Salgado", ingredientes: receita, oven_minutes_per_batch: 40 };
+  const lotes = [
+    { receita_id: doce.id, sabor: "Tradicional", espessura_mm: 6, massas: 2, biscoitos: 82, perdas: 2,
+      oven_minutes_per_batch: 30, gas: { sessao_id: "s1", fornadas: 3 } },
+    { receita_id: salgado.id, sabor: "Salgado", espessura_mm: 3, massas: 1, biscoitos: 25, perdas: 0,
+      oven_minutes_per_batch: 30, gas: { sessao_id: "s1", fornadas: 1 } },
+  ];
+  const sessoes = [{ id: "s1", ciclos: 2, preheat_minutes: 10 }];
+  const gastos = [doce, salgado].map(ficha => ({ receita_id: ficha.id, configuracao: { ...consumo, tempo_forno_minutos: 95 } }));
+  const dados = { receitas: [doce, salgado], lotes, sessoes, gastos, forno, insumos: compras };
+  const a = calcularPrecificacao({ ...dados, receita: doce });
+  const b = calcularPrecificacao({ ...dados, receita: salgado });
+  assert.equal(a.producao.yieldPerRecipe, 40);
+  assert.equal(b.producao.yieldPerRecipe, 25);
+  assert.equal(a.gas.minutosForno, 30);
+  assert.equal(b.gas.minutosForno, 40);
+  assert.equal(a.gas.minutosPre * 2 + b.gas.minutosPre, 20);
+  assert.ok(Math.abs(a.porReceita - 5.75) < 1e-10);
+  const novaFicha = calcularPrecificacao({ ...dados, receita: { ...doce, oven_minutes_per_batch: 30 } });
+  assert.equal(novaFicha.gas.minutosForno, 45);
+  assert.equal(novaFicha.gas.minutosPre, a.gas.minutosPre);
+  const temposPendentes = lotes.map(lote => ({ ...lote, oven_minutes_per_batch: null }));
+  const rateado = calcularPrecificacao({ ...dados, lotes: temposPendentes, receita: doce });
+  assert.equal(rateado.gas.minutosPre, 6);
+  assert.match(rateado.estimativas.join(" "), /rateio.*fichas/i);
+});
+
+test("Precificação keeps a newer recorded thickness and does not use a different recipe version", () => {
+  const { calcularPrecificacao } = globalThis.DoSimDirectCosts;
+  const ficha = { id: "s", versao: "v2", nome: "Salgado", ingredientes: receita, oven_minutes_per_batch: 30, preheat_minutes: 0 };
+  const lotes = [
+    { receita_id: "s", receita_versao: "v1", sabor: "Salgado", espessura_mm: 3, massas: 1, biscoitos: 50, perdas: 0, data_producao: "2026-01-01" },
+    { receita_id: "s", receita_versao: "v2", sabor: "Salgado", espessura_mm: 3, massas: 1, biscoitos: 40, perdas: 0, data_producao: "2026-02-01" },
+    { receita_id: "s", receita_versao: "v2", sabor: "Salgado", espessura_mm: 4, massas: 2, biscoitos: 60, perdas: 4, data_producao: "2026-03-01" },
+    { receita_id: "outro", sabor: "Salgado", espessura_mm: 4, massas: 7, biscoitos: 600, perdas: 0, data_producao: "2026-03-10" },
+  ];
+  const dados = { lotes, insumos: compras, forno, embalagem: { sem_embalagem: true } };
+  assert.equal(calcularPrecificacao({ ...dados, receita: ficha }).perfil.espessura_mm, 4);
+  assert.equal(calcularPrecificacao({ ...dados, receita: ficha }).producao.yieldPerRecipe, 28);
+  assert.equal(calcularPrecificacao({ ...dados, receita: { ...ficha, espessura_mm: 3 } }).producao.yieldPerRecipe, 40);
+  const outroSabor = [{ ...lotes[2], sabor: "Tradicional", grupo: "doce", espessura_mm: 6 }];
+  const salgadoSemAmostra = calcularPrecificacao({ ...dados, receita: ficha, lotes: outroSabor });
+  assert.equal(salgadoSemAmostra.perfil.espessura_mm, 3);
+  assert.equal(salgadoSemAmostra.producao.yieldPerRecipe, null);
+});
+
+test("Precificação flags reference costs and missing prices and never borrows oven minutes by thickness", () => {
+  const { calcularPrecificacao } = globalThis.DoSimDirectCosts;
+  const ficha = { id: "s", nome: "Salgado", ingredientes: receita, oven_minutes_per_batch: 30, preheat_minutes: 12 };
+  const lotes = [{ sabor: "Salgado", espessura_mm: 3, massas: 2, biscoitos: 63, perdas: 3 }];
+  const dados = { lotes, insumos: compras, forno, embalagem: { insumo_id: "pacote", unidades_por_embalagem: 4 } };
+  const referencia = calcularPrecificacao({ ...dados, receita: ficha });
+  assert.equal(referencia.custosParciais, true);
+  assert.equal(referencia.materiaisPorReceita, null);
+  assert.equal(referencia.gas.minutosForno, 30);
+  assert.equal(referencia.gas.minutosPre, 12);
+  assert.ok(Math.abs(referencia.porBiscoito - (3.84 / 30 + 0.06)) < 1e-10);
+  assert.match(referencia.estimativas.join(" "), /uma fornada.*Materiais adicionais/i);
+  const semForno = calcularPrecificacao({ ...dados, receita: { ...ficha, oven_minutes_per_batch: null } });
+  assert.equal(semForno.porReceita, null);
+  assert.match(semForno.pendencias.join(" "), /tempo por fornada na ficha/i);
+  const semPreco = calcularPrecificacao({ ...dados, receita: ficha, insumos: compras.slice(1) });
+  assert.equal(semPreco.porBiscoito, null);
+  assert.match(semPreco.pendencias.join(" "), /preço de compra de Farinha/i);
+  const semRendimento = calcularPrecificacao({ ...dados, receita: ficha, lotes: [] });
+  assert.equal(semRendimento.porBiscoitoSemEmbalagem, null);
+  assert.match(semRendimento.pendencias.join(" "), /lote concluído com unidades vendáveis/i);
+});

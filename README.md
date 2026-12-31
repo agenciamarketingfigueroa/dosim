@@ -187,7 +187,7 @@ Em `/fornecedores/`, cadastre lojas, contatos e endereços e vincule os insumos 
 
 Ao registrar uma compra, marque **Atualizar o custo do insumo com esta compra** para aplicar o valor efetivo, incluindo o frete rateado. Uma cotação pode ter foto própria, que fica no armazenamento privado.
 
-Em `/precificacao/`, escolha a receita, o sabor e a embalagem para consultar o custo direto por biscoito e por pacote. **Consumo de produção** guarda os materiais e as fornadas da receita. O custo usa quantidades do caderninho, preços de compra e o rendimento vendável do Diário. Se houver lotes concluídos vinculados a receitas para aquele sabor, a consulta usa os da receita selecionada. Nos demais casos, usa o histórico do próprio sabor. Valores faltantes ficam pendentes. O cálculo exclui mão de obra.
+Em `/precificacao/`, escolha **Biscoitos**, um sabor cadastrado e a embalagem para consultar os custos por receita, biscoito e pacote. Os ingredientes e o tempo por fornada vêm da ficha técnica. Os preços dos insumos e os parâmetros do gás vêm de Custos de Produção. O Diário fornece o rendimento vendável, o número de fornadas medido e o rateio do pré-aquecimento por sessão. Na ausência de fornadas medidas ou cadastradas, uma fornada por receita é exibida como referência estimada. A consulta identifica os dados pendentes e os custos parciais. As simulações de preço, embalagem e margem ficam na tela.
 
 Os parâmetros do forno partem de 32 minutos e R$ 132 pelo botijão. O custo de gás exige capacidade do botijão em kg e consumo do forno em g/h. O Salgado usa seu próprio tempo medido por fornada.
 

@@ -96,6 +96,8 @@
 .receitas-painel .custos-comparacao { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
 .receitas-painel .custos-comparacao div { display: grid; align-content: start; padding: .7rem; background: var(--surface); border: 1px solid var(--line); border-radius: .65rem; }
 .receitas-painel .custos-comparacao dd { text-align: left; overflow-wrap: anywhere; }
+.precificacao-alertas { margin-top: .75rem; padding: .65rem .85rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); }
+.precificacao-alertas ul { margin: .2rem 0 0; padding-inline-start: 1.2rem; font-size: .875rem; overflow-wrap: anywhere; }
 
 #receita-form { display: grid; gap: 1.15rem; margin-top: 1rem; }
 #receita-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }

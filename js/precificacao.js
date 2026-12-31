@@ -5,268 +5,260 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  const selecaoReceita = document.querySelector("#custo-receita");
-  const selecaoSabor = document.querySelector("#custo-sabor");
-  const formGastos = document.querySelector("#gastos-form");
-  const simulacaoEmbalagem = document.querySelector("#simulacao-embalagem");
-  const materiaisReceita = document.querySelector("#materiais-receita");
-  const modeloMaterial = document.querySelector("#modelo-material");
-  const modeloUnidades = document.querySelector("#unidades-material").content;
-  const adicionarMaterial = document.querySelector("#adicionar-material");
-  const status = document.querySelector("#custos-status");
-  const recarregar = document.querySelector("#recarregar-custos");
-  const camposLegados = ["energia_por_receita", "materiais_por_receita", "embalagem_por_biscoito"];
-  const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 });
+  const porId = id => document.getElementById(id);
+  const texto = (id, valor) => { porId(id).textContent = valor; };
+  const produto = porId("custo-produto");
+  const sabor = porId("custo-sabor");
+  const resultado = porId("custo-resultado");
+  const status = porId("custos-status");
+  const recarregar = porId("recarregar-custos");
+  const embalagem = porId("precificacao-embalagem");
+  const unidadesEmbalagem = porId("precificacao-unidades-embalagem");
+  const preco = porId("precificacao-preco");
+  const quantidade = porId("precificacao-quantidade");
+  const simulacaoEmbalagem = porId("simulacao-embalagem");
+  const simulacaoVenda = porId("simulacao-venda");
+  const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 });
   const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
   const quantidades = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
-  const custo = valor => valor == null ? "Pendente de preenchimento" : reais.format(valor);
-  const texto = (id, valor) => { document.getElementById(id).textContent = valor; };
-  const numero = input => input.value === "" ? null : input.valueAsNumber;
+  const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
+  const custo = valor => Number.isFinite(valor) ? moeda.format(valor) : "Pendente de preenchimento";
+  const numero = input => input.value && input.validity.valid ? input.valueAsNumber : null;
+  const familias = new Map([["biscoitos", "Biscoitos"]]);
+  const consultas = {
+    receitas: ["receitas", "fichas técnicas"],
+    gastos: ["custosProducao", "consumo de produção"],
+    insumos: ["insumos", "preços dos insumos"],
+    lotes: ["producao", "Diário de Produção"],
+    forno: ["forno", "parâmetros do forno"],
+    padroes: ["padroesProducao", "padrões de produção"],
+    sessoes: ["sessoesForno", "sessões do forno"],
+  };
   const producao = globalThis.DoSimProductionPatterns;
   const modelo = globalThis.DoSimDirectCosts;
-  const receitaAtual = () => receitas?.find(item => item.id === selecaoReceita.value);
-  const saborAtual = () => selecaoSabor.value;
-  let receitas, gastos, insumos, lotes, forno, padroes, tentativa, sessoes;
+  const parametros = new URLSearchParams(location.search);
+  const receitaAtual = () => fontes.receitas?.find(item => item.id === sabor.value
+    && (item.categoria_produto ?? "biscoitos") === produto.value);
+  let fontes = {};
   let ocupado = false;
+  let custoVenda = null;
+  let custoVendaParcial = false;
+  let custoVendaEstimado = false;
+  let apresentacao = "";
 
-  function atualizarControles() {
-    selecaoReceita.disabled = ocupado || !receitas?.length;
-    selecaoSabor.disabled = ocupado || !receitas?.length;
-    const podeEditar = !ocupado && gastos && insumos && selecaoReceita.value && saborAtual();
-    formGastos.inert = simulacaoEmbalagem.inert = !podeEditar;
-    recarregar.disabled = ocupado;
+  function sincronizarURL() {
+    const url = new URL(location.href);
+    if (produto.value) url.searchParams.set("produto", produto.value);
+    else url.searchParams.delete("produto");
+    if (sabor.value) url.searchParams.set("receita", sabor.value);
+    else url.searchParams.delete("receita");
+    history.replaceState(null, "", url);
   }
 
-  function opcoesDeInsumo(categoria) {
-    return (insumos ?? []).filter(item => item.categoria === categoria && (categoria !== "embalagem" || item.unidade === "un"));
-  }
-
-  function preencherOpcoes(select, padrao, opcoes, valor) {
-    select.replaceChildren(...padrao, ...opcoes.map(item => new Option(item.nome, item.id)));
-    if (valor && !Array.from(select.options).some(opcao => opcao.value === valor)) {
-      select.add(new Option("Insumo precisa ser recategorizado", valor));
+  function saborDaFicha(receita) {
+    const nome = receita.sabor || receita.nome;
+    const chave = producao.saborKey(nome);
+    if (receita.sabor || producao.SABORES.some(opcao => producao.saborKey(opcao) === chave)) return nome;
+    const vinculados = new Map();
+    for (const lote of fontes.lotes ?? []) {
+      if (lote.receita_id !== receita.id || !lote.sabor) continue;
+      vinculados.set(producao.saborKey(lote.sabor), producao.flavorLabel(lote.sabor));
     }
-    select.value = valor;
+    return vinculados.size === 1 ? vinculados.values().next().value : nome;
   }
 
-  function atualizarEmbalagem() {
-    const selecao = formGastos.elements.embalagem;
-    const comEmbalagem = Boolean(selecao.value && selecao.value !== "sem");
-    document.querySelector("#rendimento-embalagem").hidden = !comEmbalagem;
-    formGastos.elements.unidades_por_embalagem.disabled = !comEmbalagem;
-    formGastos.elements.unidades_por_embalagem.required = comEmbalagem;
+  function preencherSabores(idAnterior) {
+    const fichas = (fontes.receitas ?? []).filter(item => (item.categoria_produto ?? "biscoitos") === produto.value);
+    sabor.replaceChildren(new Option("Selecione o sabor", ""),
+      ...fichas.map(item => new Option(item.nome, item.id)));
+    sabor.value = fichas.some(item => item.id === idAnterior) ? idAnterior : "";
+    const semReceita = porId("custos-sem-receita");
+    semReceita.hidden = !fontes.receitas || fichas.length > 0;
+    semReceita.textContent = "Cadastre uma ficha desta categoria no caderninho de Receitas.";
+    sabor.disabled = ocupado || !fichas.length;
   }
 
-  function atualizarMateriais() {
-    const semMateriais = formGastos.elements.sem_materiais.checked;
-    materiaisReceita.hidden = semMateriais;
-    for (const campo of materiaisReceita.querySelectorAll("input, select, button")) campo.disabled = semMateriais;
-    adicionarMaterial.disabled = semMateriais || materiaisReceita.childElementCount >= 100 || !opcoesDeInsumo("material").length;
+  function preencherEmbalagem(cadastrada) {
+    const itens = (fontes.insumos ?? []).filter(item => item.categoria === "embalagem" && item.unidade === "un");
+    const atual = cadastrada?.sem_embalagem ? "sem" : (cadastrada?.insumo_id ?? "");
+    embalagem.replaceChildren(new Option("Selecione a embalagem", ""), new Option("Sem embalagem", "sem"),
+      ...itens.map(item => new Option(item.nome, item.id)));
+    if (atual && atual !== "sem" && !itens.some(item => item.id === atual)) {
+      embalagem.add(new Option("Embalagem cadastrada indisponível", atual));
+    }
+    embalagem.value = atual;
+    unidadesEmbalagem.value = cadastrada?.unidades_por_embalagem ?? "";
   }
 
-  function incluirMaterial(item = {}, focar = false) {
-    const linha = modeloMaterial.content.firstElementChild.cloneNode(true);
-    const selecao = linha.querySelector('[data-material="insumo_id"]');
-    const unidade = linha.querySelector('[data-material="unidade"]');
-    unidade.replaceChildren(...Array.from(modeloUnidades.querySelectorAll("option"), opcao => opcao.cloneNode(true)));
-    preencherOpcoes(selecao, [new Option("Selecione", "")], opcoesDeInsumo("material"), item.insumo_id ?? "");
-    unidade.value = item.unidade ?? "";
-    linha.querySelector('[data-material="quantidade"]').value = item.quantidade ?? "";
-    linha.querySelector("button").onclick = () => {
-      linha.remove();
-      atualizarMateriais();
-      adicionarMaterial.focus();
-      renderizarCusto();
-    };
-    materiaisReceita.append(linha);
-    atualizarMateriais();
-    if (focar) selecao.focus();
+  function lerEmbalagem() {
+    if (embalagem.value === "sem") return { sem_embalagem: true };
+    if (!embalagem.value) return null;
+    return { insumo_id: embalagem.value, unidades_por_embalagem: numero(unidadesEmbalagem) };
   }
 
-  function preencherConsumo(configuracao) {
-    const { embalagem, materiais, fornadas_por_receita } = configuracao ?? {};
-    formGastos.elements.fornadas_por_receita.value = fornadas_por_receita ?? "";
-    formGastos.elements.tempo_forno_minutos.value = configuracao?.tempo_forno_minutos ?? "";
-    formGastos.elements.receitas_por_sessao.value = configuracao?.receitas_por_sessao ?? "";
-    formGastos.elements.unidades_por_embalagem.value = embalagem?.unidades_por_embalagem ?? "";
-    preencherOpcoes(formGastos.elements.embalagem, [new Option("Pendente de preenchimento", ""), new Option("Sem embalagem", "sem")],
-      opcoesDeInsumo("embalagem"), embalagem?.sem_embalagem ? "sem" : (embalagem?.insumo_id ?? ""));
-    atualizarEmbalagem();
-    materiaisReceita.replaceChildren();
-    formGastos.elements.sem_materiais.checked = Array.isArray(materiais) && materiais.length === 0;
-    for (const item of materiais ?? []) incluirMaterial(item);
-    atualizarMateriais();
+  function atualizarVenda() {
+    const valor = numero(preco);
+    const unidades = numero(quantidade);
+    texto("precificacao-margem", valor == null ? "—" : custoVenda == null || custoVendaParcial
+      ? "Custo total pendente" : percentual.format((valor - custoVenda) / valor) + (custoVendaEstimado ? " · estimada" : ""));
+    texto("precificacao-custo-encomenda", unidades == null ? "—" : custoVenda == null
+      ? "Custo pendente" : custo(custoVenda * unidades) + (custoVendaParcial ? " · parcial" : custoVendaEstimado ? " · estimado" : ""));
   }
 
+  function limparVenda() {
+    preco.value = "";
+    quantidade.value = "";
+  }
 
-  function lerConsumo() {
-    const campos = formGastos.elements;
-    const materiais = Array.from(materiaisReceita.children, linha => ({
-      insumo_id: linha.querySelector('[data-material="insumo_id"]').value,
-      quantidade: numero(linha.querySelector('[data-material="quantidade"]')),
-      unidade: linha.querySelector('[data-material="unidade"]').value,
+  function mostrarLista(id, itens) {
+    porId(id).hidden = !itens.length;
+    const lista = porId(id + "-lista");
+    lista.replaceChildren(...[...new Set(itens)].map(item => {
+      const linha = document.createElement("li");
+      linha.textContent = item;
+      return linha;
     }));
-    const embalagem = campos.embalagem.value;
-    return {
-      fornadas_por_receita: numero(campos.fornadas_por_receita),
-      tempo_forno_minutos: numero(campos.tempo_forno_minutos),
-      receitas_por_sessao: numero(campos.receitas_por_sessao),
-      materiais: campos.sem_materiais.checked ? [] : (materiais.length ? materiais : null),
-      embalagem: embalagem === "sem" ? { sem_embalagem: true } : (embalagem ? {
-        insumo_id: embalagem, unidades_por_embalagem: numero(campos.unidades_por_embalagem),
-      } : null),
-    };
   }
 
   function renderizarIngredientes(itens) {
-    const lista = document.querySelector("#custos-ingredientes-lista");
-    lista.replaceChildren();
-    for (const item of itens) {
+    const lista = porId("custos-ingredientes-lista");
+    lista.replaceChildren(...itens.map(item => {
       const linha = document.createElement("div");
       const nome = document.createElement("dt");
-      const quantidade = document.createElement("small");
+      const quantidadeUsada = document.createElement("small");
       const valor = document.createElement("dd");
       nome.textContent = item.nome;
-      quantidade.className = "receita-ingrediente-marca";
-      quantidade.textContent = item.quantidade == null ? "Quantidade a informar em Receitas" : `${quantidades.format(item.quantidade)} ${item.unidade}`;
-      nome.append(quantidade);
+      quantidadeUsada.className = "receita-ingrediente-marca";
+      quantidadeUsada.textContent = item.quantidade == null
+        ? "Quantidade a informar em Receitas"
+        : quantidades.format(item.quantidade) + " " + item.unidade;
+      nome.append(quantidadeUsada);
       valor.textContent = custo(item.custo);
-      if (!item.compra && insumos) {
+      if (fontes.insumos && (!item.compra || item.compra.preco == null || item.compra.quantidade == null)) {
         const atalho = document.createElement("a");
         atalho.className = "receita-ingrediente-marca";
         atalho.href = "/custos-de-producao/?insumo=" + encodeURIComponent(item.nome);
-        atalho.textContent = "Cadastrar preço de compra";
+        atalho.textContent = "Preencher em Custos";
         valor.append(atalho);
       }
       linha.append(nome, valor);
-      lista.append(linha);
-    }
-    document.querySelector("#custos-ingredientes-vazio").hidden = Boolean(itens.length);
+      return linha;
+    }));
+    porId("custos-ingredientes-vazio").hidden = Boolean(itens.length);
   }
 
-  function renderizarCusto(recarregarConsumo = false) {
+  function renderizarCusto(recarregarEmbalagem = false) {
     const receita = receitaAtual();
-    const sabor = saborAtual();
-    const perfil = producao.profile(sabor);
-    const visivel = Boolean(receita && perfil);
-    document.querySelector("#custo-resultado").hidden = !visivel;
-    document.querySelector("#consumo-receita").hidden = !visivel;
-    document.querySelector("#custos-sem-receita").hidden = receitas?.length !== 0;
-    atualizarControles();
-    if (!visivel) return;
+    resultado.hidden = !receita;
+    simulacaoEmbalagem.inert = simulacaoVenda.inert = ocupado || !receita;
+    if (!receita) return;
 
-    const { registro } = modelo.consumoPorSabor(receita.id, sabor, gastos ?? [], padroes);
-    if (recarregarConsumo) preencherConsumo(registro?.configuracao);
-    const descricao = `${perfil.nome} · ${perfil.espessura_mm} mm`;
-    texto("custo-espessura", descricao);
-    texto("gastos-nome", `${receita.nome} · ${descricao}`);
-    const consumo = lerConsumo();
-    const dados = modelo.calcularPorSabor(receita, sabor, lotes, insumos ?? [], consumo, forno, sessoes);
+    const dados = modelo.calcularPrecificacao({
+      ...fontes, receita, sabor: saborDaFicha(receita),
+      embalagem: recarregarEmbalagem ? undefined : lerEmbalagem(),
+    });
+    const qualificacao = dados.custosParciais ? " · parcial" : dados.estimativas.length ? " · estimado" : "";
+    const custoComOrigem = valor => Number.isFinite(valor) ? custo(valor) + qualificacao : custo(valor);
+    if (recarregarEmbalagem) preencherEmbalagem(dados.embalagemCadastrada);
+    const embalagemUsada = lerEmbalagem();
+    const comPacote = Boolean(embalagemUsada?.insumo_id);
+    const pacote = comPacote ? embalagemUsada.unidades_por_embalagem : null;
+    porId("rendimento-embalagem").hidden = !comPacote;
+    unidadesEmbalagem.disabled = !comPacote;
+    porId("custo-do-pacote").hidden = !comPacote;
+
+    const medidaVenda = comPacote ? embalagemUsada.insumo_id + "/" + (pacote ?? "") : "biscoito";
+    if (medidaVenda !== apresentacao) limparVenda();
+    apresentacao = medidaVenda;
+    const custoPacote = pacote && dados.porBiscoito != null ? dados.porBiscoito * pacote : null;
+    custoVenda = comPacote ? custoPacote : dados.porBiscoito;
+    custoVendaParcial = dados.custosParciais;
+    custoVendaEstimado = Boolean(dados.estimativas.length);
+    texto("custo-total-pacote", custoComOrigem(custoPacote));
+    texto("precificacao-rotulo-preco", comPacote ? "Preço de venda por pacote (R$)" : "Preço de venda por biscoito (R$)");
+    texto("precificacao-rotulo-quantidade", comPacote ? "Pacotes na encomenda" : "Biscoitos na encomenda");
+    atualizarVenda();
+
+    const espessura = dados.perfil?.espessura_mm;
+    const partes = dados.perfil?.partes_por_unidade;
+    const descricao = [espessura > 0 ? decimal.format(espessura) + " mm" : "Espessura a informar",
+      partes > 1 ? partes + " discos por unidade final" : ""].filter(Boolean);
+    texto("custo-espessura", descricao.join(" · "));
+    porId("precificacao-ficha").href = "/receitas/?receita=" + encodeURIComponent(receita.id);
     const amostra = dados.producao;
-    const aguardando = amostra?.productionCount === 0;
-    texto("custo-yield", aguardando ? "Rendimento pendente" : (amostra ? decimal.format(amostra.yieldPerRecipe) : "Indisponível"));
-    texto("custo-total-receita", custo(dados.porReceita));
-    texto("custo-biscoito-sem-embalagem", aguardando ? "—" : custo(dados.porBiscoitoSemEmbalagem));
-    texto("custo-direto-biscoito", aguardando ? "—" : custo(dados.porBiscoito));
+    texto("custo-yield", amostra?.productionCount ? decimal.format(amostra.yieldPerRecipe)
+      : amostra ? "Rendimento pendente" : "Diário indisponível");
+    if (amostra?.productionCount) {
+      const total = amostra.productionCount + (amostra.productionCount === 1 ? " lote" : " lotes");
+      const origem = dados.usaHistoricoDoSabor ? " do histórico do sabor" : " desta receita";
+      texto("custo-rendimento", total + origem + " · " + decimal.format(amostra.sellableCount)
+        + " vendáveis em " + decimal.format(amostra.recipeCount) + " receitas equivalentes.");
+    } else texto("custo-rendimento", "");
+
+    texto("custo-total-receita", custoComOrigem(dados.porReceita));
+    texto("custo-biscoito-sem-embalagem", custoComOrigem(dados.porBiscoitoSemEmbalagem));
+    texto("custo-direto-biscoito", custoComOrigem(dados.porBiscoito));
+    const subtotal = porId("custo-subtotal-conhecido");
+    subtotal.hidden = dados.porReceita != null || !Number.isFinite(dados.subtotalConhecidoPorReceita);
+    if (!subtotal.hidden) subtotal.textContent = "Subtotal conhecido por receita · " + custo(dados.subtotalConhecidoPorReceita);
     texto("custo-ingredientes", custo(dados.ingredientesPorReceita));
     texto("custo-materiais", custo(dados.materiaisPorReceita));
     texto("custo-gas", custo(dados.gasPorReceita));
     texto("custo-embalagem", custo(dados.embalagemPorBiscoito));
     texto("custo-massa", custo(dados.massaPorBiscoito));
     texto("custo-recheio", custo(dados.recheioPorBiscoito));
-    texto("recheio-referencia", !modelo.recipeFinishing(receita) ? "Sem recheio" : dados.gramasPorUnidade == null ? "Consumo pendente" : `${quantidades.format(dados.gramasPorUnidade)} g/vendável · ${dados.recheioEstimado ? "referência cadastrada (estimativa editável na receita)" : "média real do Diário, incluindo perdas"}`);
-    texto("gas-pre", `${dados.gas.minutosPre == null ? "Tempo pendente" : decimal.format(dados.gas.minutosPre) + " min"} · ${custo(dados.gas.pre)}`);
-    texto("gas-forno", `${Number.isFinite(dados.gas.minutosForno) ? decimal.format(dados.gas.minutosForno) + " min" : "Tempo pendente"} · ${custo(dados.gas.forno)}`);
-    texto("gas-origem", dados.gas.estimado ? "Estimativa pelos parâmetros cadastrados" : "Sessões do Diário (rateio por tempo de forno)");
-    const comPacote = Boolean(consumo.embalagem?.insumo_id);
-    document.querySelector("#custo-do-pacote").hidden = !comPacote;
-    const custoPacote = comPacote && dados.porBiscoito != null ? dados.porBiscoito * consumo.embalagem.unidades_por_embalagem : null;
-    texto("custo-total-pacote", custo(custoPacote));
-    if (amostra?.productionCount) {
-      const total = `${amostra.productionCount} ${amostra.productionCount === 1 ? "lote" : "lotes"}`;
-      const origem = dados.usaHistoricoDoSabor ? " do histórico do sabor" : " desta receita";
-      texto("custo-rendimento", `${total}${origem} · ${decimal.format(amostra.sellableCount)} vendáveis em ${decimal.format(amostra.recipeCount)} receitas equivalentes.`);
-    } else {
-      texto("custo-rendimento", aguardando ? "Registre uma produção concluída desse sabor no Diário." : "Diário de produção indisponível.");
-    }
-
-    document.querySelector("#custo-legado").hidden = camposLegados.every(campo => registro?.[campo] == null);
-    for (const campo of camposLegados) texto(`legado-${campo}`, custo(registro?.[campo]));
+    const referencia = !modelo.recipeFinishing(receita) ? "Sem recheio"
+      : dados.gramasPorUnidade == null ? "Consumo pendente"
+      : quantidades.format(dados.gramasPorUnidade) + " g por vendável · "
+        + (dados.recheioEstimado ? "estimativa da ficha" : "consumo informado");
+    texto("recheio-referencia", referencia);
+    texto("gas-pre", custo(dados.gas.pre));
+    texto("gas-forno", custo(dados.gas.forno));
+    const semUsoDeGas = dados.gas.total === 0 && dados.gas.minutosPre === 0 && dados.gas.minutosForno === 0;
+    texto("gas-origem", dados.gas.total == null ? "Pendente de preenchimento"
+      : semUsoDeGas ? "Produção sem uso de gás"
+      : dados.gas.estimado ? "Estimativa pelos parâmetros cadastrados" : "Sessões do Diário");
+    mostrarLista("precificacao-pendencias", dados.pendencias);
+    mostrarLista("precificacao-estimativas", dados.estimativas);
     renderizarIngredientes(dados.itens);
-  }
-
-  function preencherSabores(saborAnterior = "") {
-    const receita = receitaAtual();
-    const preferido = producao.saborKey(receita?.nome);
-    const opcoes = producao.flavorsForRecipe(receita, lotes);
-    selecaoSabor.replaceChildren(new Option("Selecione o sabor", ""), ...opcoes.map(nome => new Option(nome, nome)));
-    selecaoSabor.value = opcoes.includes(saborAnterior) ? saborAnterior
-      : opcoes.find(nome => producao.saborKey(nome) === preferido) ?? "";
   }
 
   async function carregar() {
     if (ocupado) return;
-    ocupado = true;
-    atualizarControles();
+    const saborAnterior = sabor.value || new URLSearchParams(location.search).get("receita");
+    ocupado = recarregar.disabled = produto.disabled = sabor.disabled = true;
+    simulacaoEmbalagem.inert = simulacaoVenda.inert = true;
     recarregar.hidden = true;
     status.textContent = "Carregando informações de produção…";
-    const receitaId = selecaoReceita.value;
-    const sabor = saborAtual();
-    const dados = await Promise.allSettled([auth.receitas(), auth.custosProducao(), auth.insumos(), auth.producao(), auth.forno(), auth.padroesProducao(), auth.sessoesForno()]);
-    [receitas, gastos, insumos, lotes, forno, padroes, sessoes] = dados.map(resultado => resultado.value);
-    const erro = dados.find(resultado => resultado.status === "rejected");
-    status.textContent = erro?.reason.message ?? "";
-    recarregar.hidden = !erro;
-    selecaoReceita.replaceChildren(...(receitas ?? []).map(item => new Option(item.nome, item.id)));
-    if (receitas?.some(item => item.id === receitaId)) selecaoReceita.value = receitaId;
-    preencherSabores(sabor);
-    ocupado = false;
+    const entradas = Object.entries(consultas);
+    const respostas = await Promise.allSettled(entradas.map(async ([, [metodo]]) => auth[metodo]()));
+    fontes = Object.fromEntries(entradas.map(([nome], indice) => [nome, respostas[indice].value]));
+    const falhas = entradas.filter((_, indice) => respostas[indice].status === "rejected");
+    const acesso = respostas.find(({ reason }) => reason?.status === 401 || reason?.status === 403);
+    status.textContent = acesso?.reason.message ?? (falhas.length
+      ? "Dados indisponíveis no momento. Confira " + falhas.map(([, [, rotulo]]) => rotulo).join(", ") + "." : "");
+    recarregar.hidden = !falhas.length;
+    recarregar.disabled = produto.disabled = ocupado = false;
+    preencherSabores(saborAnterior);
     renderizarCusto(true);
   }
 
-  selecaoReceita.onchange = () => {
-    preencherSabores();
+  produto.replaceChildren(...Array.from(familias, ([id, nome]) => new Option(nome, id)));
+  if (familias.has(parametros.get("produto"))) produto.value = parametros.get("produto");
+  produto.onchange = () => {
+    preencherSabores(sabor.value);
+    sincronizarURL();
+    limparVenda();
     renderizarCusto(true);
   };
-  selecaoSabor.onchange = () => renderizarCusto(true);
-  simulacaoEmbalagem.oninput = () => {
-    atualizarEmbalagem();
-    renderizarCusto();
+  sabor.onchange = () => {
+    sincronizarURL();
+    limparVenda();
+    renderizarCusto(true);
   };
-  formGastos.elements.sem_materiais.onchange = () => {
-    atualizarMateriais();
-    renderizarCusto();
-  };
-  formGastos.oninput = () => renderizarCusto();
-  adicionarMaterial.onclick = () => {
-    incluirMaterial({}, true);
-    renderizarCusto();
-  };
+  simulacaoEmbalagem.oninput = () => renderizarCusto();
+  simulacaoVenda.oninput = atualizarVenda;
   recarregar.onclick = carregar;
-  formGastos.onsubmit = async event => {
-    event.preventDefault();
-    const receita = receitaAtual();
-    const sabor = saborAtual();
-    if (ocupado || !receita || !sabor) return;
-    const { padraoId, registro } = modelo.consumoPorSabor(receita.id, sabor, gastos ?? [], padroes);
-    const anterior = registro?.versao ?? null;
-    const valores = { receita: receita.id, anterior, configuracao: lerConsumo(), ...(padraoId ? { padrao_id: padraoId } : {}) };
-    const assinatura = JSON.stringify(valores);
-    if (tentativa?.assinatura !== assinatura) tentativa = { assinatura, operacao: crypto.randomUUID() };
-    ocupado = true;
-    atualizarControles();
-    status.textContent = "Salvando consumo…";
-    try {
-      gastos = await auth.custosProducao({ ...valores, operacao: tentativa.operacao });
-      status.textContent = "Consumo salvo.";
-    } catch (erro) {
-      status.textContent = erro.message;
-      if (erro.status === 409) recarregar.hidden = false;
-    } finally {
-      ocupado = false;
-      renderizarCusto();
-    }
-  };
 
   document.querySelector("[data-precificacao]").hidden = false;
   carregar();
