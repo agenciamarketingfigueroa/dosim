@@ -38,6 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (entrada) abrirInsumo(entrada);
     },
     descreverCusto: descreverCompra,
+    celulasDaCompra,
     sincronizarInsumos: async () => {
       insumos = await auth.insumos();
       montarCatalogo();
@@ -63,14 +64,38 @@ document.addEventListener("DOMContentLoaded", () => {
     return compra?.quantidade > 0 && Boolean(compra.unidade) && Number.isFinite(compra.preco);
   }
 
-  function descreverCompra(compra) {
-    if (!compra) return "Preço a cadastrar";
-    const quantidade = compra.quantidade > 0 ? `${quantidades.format(compra.quantidade)} ${compra.unidade}` : "Quantidade pendente";
-    const preco = compra.preco == null ? "Preço pendente" : `Custo atual ${reais.format(compra.preco)}`;
+  function valoresDaCompra(compra) {
+    if (!compra) return {};
+    const quantidade = compra.quantidade > 0 ? `${quantidades.format(compra.quantidade)} ${compra.unidade}` : null;
+    const preco = compra.preco == null ? null : reais.format(compra.preco);
     const fatores = { kg: [1000, "g"], l: [1000, "ml"] };
     const [fator, unidade] = fatores[compra.unidade] ?? [1, compra.unidade];
-    const unitario = compraCompleta(compra) ? `${reais.format(compra.preco / (compra.quantidade * fator))}/${unidade}` : "Custo por medida pendente";
-    return `${quantidade} · ${preco} · ${unitario}`;
+    const unitario = compraCompleta(compra) ? `${reais.format(compra.preco / (compra.quantidade * fator))}/${unidade}` : null;
+    return { quantidade, preco, unitario };
+  }
+
+  function descreverCompra(compra) {
+    if (!compra) return "Preço a cadastrar";
+    const { quantidade, preco, unitario } = valoresDaCompra(compra);
+    return [quantidade ?? "Quantidade pendente", preco ? `Custo atual ${preco}` : "Preço pendente",
+      unitario ?? "Custo por medida pendente"].join(" · ");
+  }
+
+  function celulasDaCompra(compra) {
+    const { quantidade, preco, unitario } = valoresDaCompra(compra);
+    const lista = document.createElement("dl");
+    lista.className = "custos-insumo-valores";
+    for (const [rotulo, valor] of [["Quantidade", quantidade], ["Custo atual", preco], ["Por medida", unitario]]) {
+      const celula = document.createElement("div");
+      const titulo = document.createElement("dt");
+      const dado = document.createElement("dd");
+      titulo.textContent = rotulo;
+      dado.textContent = valor ?? "Pendente";
+      if (valor == null) dado.className = "receitas-nota";
+      celula.append(titulo, dado);
+      lista.append(celula);
+    }
+    return lista;
   }
 
   function contarReceitas(total) {
@@ -122,14 +147,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const nome = document.createElement("strong");
       const miniatura = fotos.botao("insumos", entrada.compra?.id, entrada.nome, () => abrirInsumo(entrada));
       const uso = document.createElement("p");
-      const compra = document.createElement("p");
       nome.textContent = `${entrada.nome} · ${entrada.compra?.marca || "Marca pendente"}`;
       uso.className = "receitas-nota";
       const categoria = categorias[entrada.compra?.categoria] ?? (entrada.receitas.size ? "Ingrediente" : "Categoria a informar");
       uso.textContent = [categoria, contarReceitas(entrada.receitas.size)].filter(Boolean).join(" · ");
-      compra.textContent = descreverCompra(entrada.compra);
       detalhes.append(nome, uso);
-      linha.append(miniatura, detalhes, compra, botaoDeCompra(entrada));
+      linha.append(miniatura, detalhes, celulasDaCompra(entrada.compra), botaoDeCompra(entrada));
       return linha;
     }));
     fornecedores.mostrarResumo(entradas.flatMap(entrada => entrada.compra ? [entrada.compra] : []));

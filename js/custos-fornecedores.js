@@ -36,7 +36,7 @@
     return controle;
   }
 
-  function configurar({ insumoAtual, editarCadastro, descreverCusto, sincronizarInsumos, aoFiltrar }) {
+  function configurar({ insumoAtual, editarCadastro, descreverCusto, celulasDaCompra, sincronizarInsumos, aoFiltrar }) {
     const ficha = document.querySelector("#ficha-compras");
     const titulo = document.querySelector("#ficha-compras-titulo");
     const feedback = document.querySelector("#ficha-compras-status");
@@ -184,7 +184,7 @@
       const item = insumoAtual(idInsumo);
       if (!item) return;
       titulo.textContent = item.nome;
-      document.querySelector("#ficha-compras-custo").textContent = "Cadastro atual · " + descreverCusto(item);
+      document.querySelector("#ficha-compras-custo").replaceChildren(celulasDaCompra(item));
       document.querySelector("#ficha-compras-dados").hidden = !dados;
       document.querySelector("#ficha-compras-acoes").hidden = !fornecedores.size;
       document.querySelector("#ficha-compras-sem-fornecedor").hidden = !dados || Boolean(fornecedores.size);
